@@ -11,10 +11,10 @@ resources:
   mem_limit: 2Gi
   gpu_count: 0
 
-# PLAYER image: digests pinned from release.yml run 45655192079 (tag v0.8.4).
+# PLAYER image: digests pinned from release.yml run 46284807935 (tag v0.8.5).
 image:
   ref: ghcr.io/unarbos/apex-competition-nist-assembly-player
-  digest: sha256:379c55ab48d2ef8b99e96d83f0d64549533318c00de973a6d43ca88a8d8e923c
+  digest: sha256:a540b14f45ab399fe70856cfbd46cc43f695c2bbe883fd510bd3e82f8b0c461b
 
 submission:
   artifact_type: onnx
@@ -54,9 +54,9 @@ referee:
   protocol: gym_v1
   image:
     # Private package; built with reserved.json from the NIST_HELDOUT_SEED build secret.
-    # Digest pinned from release.yml run 45655192079 (tag v0.8.4).
+    # Digest pinned from release.yml run 46284807935 (tag v0.8.5).
     ref: ghcr.io/unarbos/apex-competition-nist-assembly-referee
-    digest: sha256:1b3b0ea0ada49833db0b63ef7f8741857daec7bb5f4cb1b0781d531d9b8c69fe
+    digest: sha256:88a84de3b1314d490291c2223aa4142e2259ee459570df8273aa0150b64245a2
   timeout_s: 1800
 
 signature:
