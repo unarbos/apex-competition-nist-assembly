@@ -41,6 +41,14 @@ from .conditions import (
 # proprio (16) + last_action (5) + 8 pegs × 17 + 3 clutter × 9 = 184
 PROPRIO_DIM = 16  # hand xyz*10 (3), sin/cos yaw (2), vel (3), gap (1), force (3), torque (3), pad_f (1)
 ACT_DIM = 5
+LAST_ACTION_OBS_QUANT = 1e-3
+
+
+def quantize_last_action_obs(a) -> np.ndarray:
+    """Quantize only the last-action block echoed in an observation."""
+    return _profile.quantize_action(a, LAST_ACTION_OBS_QUANT)
+
+
 # present, est_rel_pos*10 (3), quat (4), est_slot_yaw sin/cos (2), outer_size*50, 0,
 # size*50, est_slot*10 (3), seated. v0.5: no shape label; slot yaw is an estimate.
 PEG_FEAT = 17
@@ -1000,7 +1008,7 @@ class Episode:
                 self._last_clutter_obs[i] = feat.copy()
             clutter_feats[base : base + CLUTTER_FEAT] = feat
 
-        o = np.concatenate([proprio, self.last_action, peg_feats, clutter_feats])
+        o = np.concatenate([proprio, quantize_last_action_obs(self.last_action), peg_feats, clutter_feats])
         assert o.shape[0] == OBS_DIM, (o.shape[0], OBS_DIM)
         return o.astype(np.float32)
 

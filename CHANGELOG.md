@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.6 — 2026-11-30
+
+- Quantize `last_action` to a step of 1e-3 in observations after the existing
+  clipping and optional profile quantization, for observation-consistency hardening.
+  Local observations and the referee's 1e-6 rounding preserve the same 1e-3 grid.
+  The applied command, delay buffer, action metric, physics, and profile
+  `action_quant` settings are unchanged.
+- Add live-v08 and base-Episode regressions for sub-quantum observation identity,
+  full-quantum distinction, clipping, referee-rounding parity, and unchanged command
+  handling. Released image digest pins remain unchanged.
+
 ## 0.8.5 — 2026-11-27
 
 - Read complete pending worker frames before applying the transport stall timeout,

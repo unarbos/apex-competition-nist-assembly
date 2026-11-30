@@ -5,13 +5,13 @@ on a full NIST Assembly Task Board #1–style peg board in simulation. Credit is
 partial credit per peg (not binary all-or-nothing), so ranking stays open under the
 platform’s 1% takeover rule. Submit the policy as an ONNX file.
 
-> Version: **v0.8.5** ("Assembly IV", profile `v08`) — hard reset for frontier-lab miners.
+> Version: **v0.8.6** ("Assembly IV", profile `v08`) — hard reset for frontier-lab miners.
 > Long procedural blueprints (up to 20 steps), equal-weight end-state + perturbation scoring,
 > anti-aligned key windows, **no** closeness / detent / retarget cues, per-episode dynamics
 > stretch. Observation is **`[B, 320]`** (288-d Assembly III layout + 32-d blueprint encoding);
 > old 288/184 ONNX policies are rejected. Referee image bakes `NIST_PROFILE=v08`. Cost is
 > bounded by sim horizon only (≤ 920 control steps). Digests stay on the last released pins
-> until a v0.8.5 release bake. Scores are **not** comparable with v0.7.x.
+> until a v0.8.6 release bake. Scores are **not** comparable with v0.7.x.
 >
 > Every episode is a freshly generated multi-step assembly graph. Four complexity tiers
 > (c1–c4). Records `nist_lite_record/4` (include `nist_profile`). See
@@ -44,7 +44,7 @@ and there is no fixed board layout or shape list to hard-code against. Wrist
 force/torque is provided so contact-driven search can adapt. Some cross-section
 families are held out of live rounds. See [CALIBRATION.md](CALIBRATION.md).
 
-## The task (v0.8.5 Assembly IV)
+## The task (v0.8.6 Assembly IV)
 
 - **Blueprint:** random dependency graph of inserts, collars, twists, screws, stacks, keys and
   reworks (up to 20 steps). Waves, mid-episode physics events, and dynamics stretch
@@ -122,7 +122,7 @@ v0.5 layout); every other policy gets all 288.
 
 1. **Proprio (16):** hand `(x,y,z)` relative to board origin ×10; `sin/cos` yaw; hand
    velocity (3); finger gap ×50; **wrist force (3)**, **wrist torque (3)**, pad force (1).
-2. **Last action (5).**
+2. **Last action (5).** The last_action block is quantized to 1e-3 in the observation.
 3. **Peg table (8 × 17 = 136):** for each of 8 slot rows (inactive rows and parts that haven't
    arrived are zeros): presence; **biased/noisy** peg pose relative to the **biased** slot
    estimate ×10 (3) + quaternion (4); **biased** slot-yaw estimate as `sin, cos` (2); outer
