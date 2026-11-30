@@ -1694,6 +1694,26 @@ def test_physically_reachable_partial_credit_cap_is_0312():
     assert step_credit_v08(True, False, 10, 100, None) == 0.03
 
 
+def test_rework_lift_baseline_is_seated_not_reset_placement_height(conds):
+    from nist_sim.env import BLOCK_H, PEG_LEN
+
+    ep = AssemblyIVEpisode(conds[0], np.random.default_rng(4))
+    rework = [(k, s) for k, s in enumerate(ep.cs.steps) if s.kind == "rework"]
+    assert rework
+    seated_z = BLOCK_H + PEG_LEN / 2
+    for k, s in rework:
+        # Spawn validation restores the non-penetrating placement after settling;
+        # that temporary height is not the settled re-lift reference.
+        assert ep.peg_pose(s.peg)[0][2] > seated_z
+        assert ep._part_reference_v08[k] == pytest.approx(seated_z)
+        assert ep._part_support_v08[k] == pytest.approx(BLOCK_H)
+    for k, s in enumerate(ep.cs.steps):
+        if s.kind == "insert" and not ep.peg_parked[s.peg]:
+            ev = ep._part_evidence_v08(s)
+            assert ev is not None
+            assert ep._part_reference_v08[k] == pytest.approx(float(ev[1][2]))
+
+
 def test_dense_lift_requires_bilateral_grasp_and_sustained_real_rise(conds, monkeypatch):
     from nist_sim.compound_v08 import DENSE_LIFT_HOLD_FRAMES_V08, DENSE_LIFT_START_V08
 

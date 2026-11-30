@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.7 — 2026-11-30
+
+- Restore the v0.8.5 full-precision `last_action` observation echo. Observations
+  remain float32 `[B, 320]`; applied-action clipping, the five-dimensional action
+  space, physics, and action-delay handling are unchanged.
+- Refresh rather than fail a worker's stall deadline when an expired-deadline
+  retry receives new bytes for an incomplete frame.
+- Measure the rework re-lift milestone from the physically seated height rather
+  than the temporary reset-placement height. Step weights and other scoring
+  rules are unchanged.
+- Replace the v0.8.6 quantization regression with full-precision echo and
+  transport-progress/rework-baseline regressions. Workflow files and released
+  image digest pins remain unchanged.
+
 ## 0.8.6 — 2026-11-30
 
 - Quantize `last_action` to a step of 1e-3 in observations after the existing
