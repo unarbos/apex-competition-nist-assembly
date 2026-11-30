@@ -146,7 +146,7 @@ At each control step the policy receives a **288-float observation**:
 | Block | Size | Contents |
 | --- | --- | --- |
 | Proprioception | 16 | hand position relative to the board (×10, m); sin/cos of hand yaw; hand velocity (3); finger gap (×50); wrist force (3); wrist torque (3); finger-pad force (1) |
-| Last action | 5 | the previous action |
+| Last action | 5 | the previous action, quantized to 1e-3 in the observation |
 | Peg table | 8 × 17 | one row per active peg, paired with its target hole; unused rows are zero. Per row: presence (1); estimated peg position relative to the estimated hole (×10, 3); estimated peg quaternion (4); estimated hole yaw as sin, cos (2); peg outer (circumscribed) size (×50, 1); a zero (1); peg inscribed size (×50, 1); estimated hole position relative to the board (×10, 3); seated flag (1) |
 | Clutter table | 3 × 9 | presence; estimated position relative to the board (×10, 3); quaternion (4); size (×50) |
 | Task table | 8 × 6 | per peg row: insert done, insert blocked, twist direction (±1, 0 = none), twist progress (0 – 1), twist blocked, has-collar |

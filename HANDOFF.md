@@ -17,8 +17,8 @@ than v0.6 (c4 near-impossible) without blowing the eval budget.
 ## 2. Deliverables
 | Item | Where | Done |
 |---|---|---|
-| Competition repo (public) + release tag | `https://github.com/unarbos/apex-competition-nist-assembly` @ `v0.8.5` | ☑ |
-| `spec.yaml` version `0.8.5`; digests pinned from release v0.8.5 | `spec.yaml` | ☑ |
+| Competition repo (public) + release tag | `https://github.com/unarbos/apex-competition-nist-assembly` @ `v0.8.6` | ☑ |
+| `spec.yaml` version `0.8.6`; digests pinned from release v0.8.5 | `spec.yaml` | ☑ |
 | Player image | `ghcr.io/unarbos/apex-competition-nist-assembly-player@sha256:a540b14f45ab399fe70856cfbd46cc43f695c2bbe883fd510bd3e82f8b0c461b` | ☑ |
 | Referee image (**private package**) | `ghcr.io/unarbos/apex-competition-nist-assembly-referee@sha256:88a84de3b1314d490291c2223aa4142e2259ee459570df8273aa0150b64245a2` | ☑ |
 | Held-out `reserved.json` from build secret | referee Dockerfile `reserve.py` | ☑ mechanism |
