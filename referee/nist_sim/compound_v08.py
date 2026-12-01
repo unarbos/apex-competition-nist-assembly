@@ -686,8 +686,12 @@ class AssemblyIVEpisode(AssemblyIIIEpisode):
             if ev is None or k in self._part_reference_v08:
                 continue
             _, p, _, ext, peg_i = ev
-            self._part_reference_v08[k] = float(p[2])
-            self._part_support_v08[k] = float(p[2] - ext / 2.0)
+            # Rework spawn validation restores the non-penetrating placement above
+            # the block after settling. Re-lift milestones instead start at the
+            # physically seated height, not that temporary reset-placement height.
+            reference_z = BLOCK_H + ext / 2.0 if s.kind == "rework" else float(p[2])
+            self._part_reference_v08[k] = reference_z
+            self._part_support_v08[k] = reference_z - ext / 2.0
             hx, hy = self.slot_xy[peg_i]
             self._part_initial_distance_v08[k] = max(
                 TRANSPORT_START_V08, float(np.hypot(p[0] - hx, p[1] - hy))

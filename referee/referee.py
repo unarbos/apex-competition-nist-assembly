@@ -963,7 +963,17 @@ class NistLiteReferee(Referee):
                                 # deadline after the worker's turn in this pass.
                                 # Retry its nonblocking receive before failing;
                                 # a complete queued reply clears the deadline.
+                                before_stalled_since = info["recv_stalled_since"]
                                 part = recv_worker(w)
+                                if part is _FRAME_INCOMPLETE and info["recv_stalled_since"] is not None:
+                                    refreshed = (
+                                        before_stalled_since is None
+                                        or info["recv_stalled_since"] > before_stalled_since
+                                    )
+                                    if refreshed:
+                                        # New bytes extend a still-incomplete frame's
+                                        # deadline; transport progress is not failure.
+                                        continue
                                 if part is not _FRAME_INCOMPLETE:
                                     if part is not None:
                                         replies[w] = part

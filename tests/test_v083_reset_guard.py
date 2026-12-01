@@ -694,6 +694,111 @@ def test_failed_request_without_response_has_bounded_drain(tmp_path, monkeypatch
     assert all(row["steps"] == 3 for row in rows if row["episode"] % 2)
 
 
+def test_stall_retry_with_new_partial_frame_bytes_is_not_failed(tmp_path, monkeypatch):
+    """A retry that advances an incomplete frame refreshes its stall deadline."""
+    original = ref._worker
+    original_read = ref.os.read
+    original_socket = ref.socket.socket
+    original_poll = ref.select.poll
+    parent_pid = os.getpid()
+    release_remainder = mp.get_context("fork").Event()
+    partial_sent = mp.get_context("fork").Event()
+    clock = [0.0]
+    observed_retry_progress = []
+    worker_fds = []
+    target_reads = [0]
+
+    def slow_partial_summary(conn, seed, per_stratum, indices, stride, split):
+        if indices[0] != 0:
+            if partial_sent.is_set():
+                assert release_remainder.wait(5)
+            return original(conn, seed, per_stratum, indices, stride, split)
+        _, conds = ref._sample(seed, per_stratum, split)
+        for cond in conds:
+            cond.max_steps = 1
+        conn.send(("reset_failures", []))
+        assert conn.recv()[0] == "obs"
+        conn.send(([], np.zeros((0, ref.OBS_W), np.float32)))
+        assert conn.recv()[0] == "fail_all"
+        assert conn.recv()[0] == "summary"
+        rows = []
+        for i in indices:
+            row = ref._failed_episode_row(conds[i], i, "time_limit")
+            del row["failure_reason"]
+            rows.append(row)
+        payload = ref.mp_connection._ForkingPickler.dumps((rows, {}))
+        frame = struct.pack("!i", len(payload)) + payload
+        conn._send(frame[:60])
+        partial_sent.set()
+        assert release_remainder.wait(5)
+        view = memoryview(frame[60:])
+        while view:
+            written = ref.os.write(conn.fileno(), view)
+            assert written > 0
+            view = view[written:]
+        time.sleep(60)
+
+    clock_start = time.monotonic()
+
+    def advancing_clock():
+        clock[0] += 0.02
+        return clock_start + clock[0]
+
+    def release_after_retry_progress(fd, count):
+        if (
+            os.getpid() == parent_pid and partial_sent.is_set()
+            and not release_remainder.is_set() and worker_fds and fd == worker_fds[0]
+        ):
+            # The first read has made a fresh stall deadline; let it expire.
+            target_reads[0] += 1
+            if target_reads[0] == 2:
+                clock[0] += 0.2  # expire the deadline established by this read
+                release_remainder.set()
+        data = original_read(fd, count)
+        if (
+            os.getpid() == parent_pid and data and partial_sent.is_set()
+            and target_reads[0] == 2 and fd == worker_fds[0]
+        ):
+            observed_retry_progress.append(len(data))
+        return data
+
+    def hold_sibling_response_until_summary_progress():
+        poller = original_poll()
+
+        class PollWithoutSibling:
+            def register(self, fd, eventmask=None):
+                if (
+                    os.getpid() == parent_pid and partial_sent.is_set()
+                    and not release_remainder.is_set() and fd == worker_fds[1]
+                ):
+                    return None
+                if eventmask is None:
+                    return poller.register(fd)
+                return poller.register(fd, eventmask)
+
+            def poll(self, timeout=None):
+                return poller.poll(timeout)
+
+        return PollWithoutSibling()
+
+    def capture_fd(*args, **kwargs):
+        sock = original_socket(*args, **kwargs)
+        if "fileno" in kwargs and os.getpid() == parent_pid:
+            worker_fds.append(sock.fileno())
+        return sock
+
+    monkeypatch.setattr(ref.socket, "socket", capture_fd)
+    monkeypatch.setattr(ref.select, "poll", hold_sibling_response_until_summary_progress)
+    monkeypatch.setattr(ref.os, "read", release_after_retry_progress)
+    monkeypatch.setattr(ref.time, "monotonic", advancing_clock)
+    monkeypatch.setattr(ref, "_worker", slow_partial_summary)
+    monkeypatch.setattr(ref.NistLiteReferee, "TRANSPORT_STALL_TIMEOUT_S", 0.2)
+    result, rows = _play(tmp_path, monkeypatch, "retry-progress-summary", max_steps=1)
+    assert observed_retry_progress
+    assert result.metadata["details"]["terminal_reasons"] == {"time_limit": 8}
+    assert all(row["score"] == 0.0 for row in rows)
+
+
 def test_continuous_partial_frame_does_not_starve_siblings(tmp_path, monkeypatch):
     """A legal-sized incomplete frame yields to its sibling between read budgets."""
     original_socket = ref.socket.socket

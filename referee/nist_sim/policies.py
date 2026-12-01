@@ -31,7 +31,6 @@ from .env import (
     PEG_LEN,
     PROPRIO_DIM,
     Episode,
-    quantize_last_action_obs,
 )
 
 PEG_TABLE0 = PROPRIO_DIM + ACT_DIM  # 21
@@ -539,9 +538,7 @@ class StrongScripted:
                 pquat,
                 [max(cl.size_xy) * 50],
             ])
-        return np.concatenate([
-            proprio, quantize_last_action_obs(e.last_action), peg_feats, clutter_feats
-        ]).astype(np.float64)
+        return np.concatenate([proprio, e.last_action, peg_feats, clutter_feats]).astype(np.float64)
 
     def _servo(self, e: Episode) -> np.ndarray:
         i = self.target
