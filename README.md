@@ -5,17 +5,16 @@ on a full NIST Assembly Task Board #1–style peg board in simulation. Credit is
 partial credit per peg (not binary all-or-nothing), so ranking stays open under the
 platform’s 1% takeover rule. Submit the policy as an ONNX file.
 
-> Version: **v0.8.7** ("Assembly IV", profile `v08`) — hard reset for frontier-lab miners.
-> Long procedural blueprints (up to 20 steps), equal-weight end-state + perturbation scoring,
-> anti-aligned key windows, **no** closeness / detent / retarget cues, per-episode dynamics
-> stretch. Observation is **`[B, 320]`** (288-d Assembly III layout + 32-d blueprint encoding);
-> old 288/184 ONNX policies are rejected. Referee image bakes `NIST_PROFILE=v08`. Cost is
-> bounded by sim horizon only (≤ 920 control steps). Digests stay on the last released pins
-> until a v0.8.7 release bake. Scores are **not** comparable with v0.7.x.
+> **DRAFT — breaking, not released:** version **v0.9.0** ("Assembly V", profile `v09`) broadens
+> physical/sensor randomization and varies geometry, start layouts, board pose, and graph mixtures
+> across episodes. The interface remains **`[B, 320]` → `[B, 5]`**, stateless, with the exact v0.8
+> layout and full-precision action echo. Scoring, physical tolerances, horizons, and timeouts are
+> unchanged. Scores are not comparable with v0.8.x or earlier.
 >
-> Every episode is a freshly generated multi-step assembly graph. Four complexity tiers
-> (c1–c4). Records `nist_lite_record/4` (include `nist_profile`). See
-> [docs/v0.8/DESIGN.md](docs/v0.8/DESIGN.md) and [CALIBRATION.md](CALIBRATION.md).
+> The released image digests remain v0.8.7 placeholders; this draft does not publish images.
+> Any switch requires **at least 24 hours' notice to Macrocosmos on issue #45**. See
+> [docs/v0.9/DESIGN.md](docs/v0.9/DESIGN.md) for the design and validation status. Historical
+> Assembly IV documentation remains in [docs/v0.8/DESIGN.md](docs/v0.8/DESIGN.md).
 
 ## Relation to AlphaNIST
 
@@ -44,7 +43,7 @@ and there is no fixed board layout or shape list to hard-code against. Wrist
 force/torque is provided so contact-driven search can adapt. Some cross-section
 families are held out of live rounds. See [CALIBRATION.md](CALIBRATION.md).
 
-## The task (v0.8.7 Assembly IV)
+## The task (draft v0.9.0 Assembly V)
 
 - **Blueprint:** random dependency graph of inserts, collars, twists, screws, stacks, keys and
   reworks (up to 20 steps). Waves, mid-episode physics events, and dynamics stretch
@@ -112,11 +111,11 @@ One ONNX file (opset 13–21, standard operators only, a single self-contained f
 
 | | shape | contents |
 |---|---|---|
-| input | `[B, 320]` float32 (v0.8; width must match) | See layout below |
+| input | `[B, 320]` float32 (v0.9; width must match) | See layout below |
 | output | `[B, 5]` float32 in [−1, 1] | `dx, dy, dz` (±4 mm/step), `dyaw` (±0.08 rad/step), gripper (+1 open, −1 close) |
 
-If the policy's input is statically 184 wide, the player passes only the first 184 dims (the
-v0.5 layout); every other policy gets all 288.
+The player requires a dynamic batch dimension and a 320-wide input; legacy 288/184-wide policies
+are not compatible with the draft v0.9 interface.
 
 ### Observation layout (`OBS_DIM = 288`)
 

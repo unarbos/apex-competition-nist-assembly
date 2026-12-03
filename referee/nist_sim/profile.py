@@ -1,8 +1,8 @@
 """Task profile switch (``NIST_PROFILE``).
 
-Live default is ``v08`` (Assembly IV): the referee image bakes ``NIST_PROFILE=v08`` and
-``referee.py`` uses ``setdefault("NIST_PROFILE", "v08")``. ``v07`` / ``v06`` remain selectable
-for A/B and regression. ``v05`` is the library default when nothing sets the env and
+The breaking v0.9 draft default is ``v09`` (Assembly V): the draft referee image bakes
+``NIST_PROFILE=v09`` and ``referee.py`` uses ``setdefault("NIST_PROFILE", "v09")``. ``v08`` /
+``v07`` / ``v06`` remain selectable for A/B and regression. ``v05`` is the library default when nothing sets the env and
 reproduces the v0.5.x single-stage task bit for bit. Code reads the active profile through
 :data:`ACTIVE`.
 
@@ -88,6 +88,12 @@ PROFILES: dict[str, Profile] = {
     ),
     # v0.8 "Assembly IV" (live default as of 0.8.0): long procedural blueprints, equal-weight
     # end-state scoring, no answer-leaking key cues, anti-aligned index windows.
+    "v09": Profile(
+        name="v09", physics_dt=0.002, action_quant=0.0, n_slots=12,
+        k_values=(4, 6, 8), clearance=(0.00012, 0.00068),
+        steps_per_part=160, episodes_per_round=64, depth_patch=16,
+        policy_state_dim=256, collars=True, held_out_families_per_round=2,
+    ),
     "v08": Profile(
         name="v08",
         physics_dt=0.002,

@@ -1,6 +1,6 @@
 schema: apex.competition.v1
 id: nist_lite_assembly
-version: 0.8.7
+version: 0.9.0
 display_name: "NIST-Lite Robot Assembly (RL)"
 kind: solo
 process_type: cpu
@@ -11,6 +11,8 @@ resources:
   mem_limit: 2Gi
   gpu_count: 0
 
+# DRAFT v0.9.0: retain the released v0.8.7 player pin as a placeholder until a separate
+# approved release bake. This draft does not publish images or make these pins v0.9-compatible.
 # PLAYER image: digests pinned from release.yml run 46750062177 (tag v0.8.7).
 image:
   ref: ghcr.io/unarbos/apex-competition-nist-assembly-player
@@ -54,6 +56,8 @@ referee:
   protocol: gym_v1
   image:
     # Private package; built with reserved.json from the NIST_HELDOUT_SEED build secret.
+    # DRAFT: retained released-version placeholder; not a v0.9 image. Do not switch
+    # without a separate release bake and at least 24 hours' notice on issue #45.
     # Digest pinned from release.yml run 46750062177 (tag v0.8.7).
     ref: ghcr.io/unarbos/apex-competition-nist-assembly-referee
     digest: sha256:1718a7dac46d6b392e5e9a14e19d98d3f4b23709e3397eb4f523c571bb2d4586

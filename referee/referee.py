@@ -102,7 +102,7 @@ def _frame_limits(conds, slices, stride: int, records_enabled: bool):
     return limits
 
 # NIST_PROFILE=v07 / v06 still select prior compound tasks for A/B and regression.
-os.environ.setdefault("NIST_PROFILE", "v08")
+os.environ.setdefault("NIST_PROFILE", "v09")
 
 from gym_v1.client import PlayerClient, PlayerError
 from gym_v1.referee import GameResult, Referee, RefereeContext
@@ -135,16 +135,23 @@ from nist_sim.compound_v08 import (
     step_results_v08,
 )
 from nist_sim.conditions import episode_seed_sequence, sample_episodes
+from nist_sim.compound_v09 import (
+    AssemblyVEpisode,
+    compound_record_events_v09,
+    compound_record_task_v09,
+    sample_compound_v09,
+)
 from nist_sim.env import ACT_DIM, CONTROL_HZ, OBS_DIM, Episode
 from nist_sim.scoring import episode_score
 
 # Read the env (not profile.ACTIVE): ACTIVE is fixed at first import of nist_sim.profile and
 # stays stale across NIST_PROFILE changes / importlib.reload in tests.
-_PROFILE_NAME = (os.environ.get("NIST_PROFILE") or "v08").strip().lower()
-COMPOUND = _PROFILE_NAME in ("v06", "v07", "v08")
-ASSEMBLY_IV = _PROFILE_NAME == "v08"
+_PROFILE_NAME = (os.environ.get("NIST_PROFILE") or "v09").strip().lower()
+COMPOUND = _PROFILE_NAME in ("v06", "v07", "v08", "v09")
+ASSEMBLY_V = _PROFILE_NAME == "v09"
+ASSEMBLY_IV = _PROFILE_NAME in ("v08", "v09")
 ASSEMBLY_III = _PROFILE_NAME == "v07"
-ASSEMBLY_LABEL = "IV" if ASSEMBLY_IV else ("III" if ASSEMBLY_III else ("II" if COMPOUND else "I"))
+ASSEMBLY_LABEL = "V" if ASSEMBLY_V else ("IV" if ASSEMBLY_IV else ("III" if ASSEMBLY_III else ("II" if COMPOUND else "I")))
 if ASSEMBLY_IV:
     OBS_W = OBS_DIM_V08
     compound_score = compound_score_v08
@@ -176,6 +183,8 @@ DEFAULTS = {
 
 
 def _sample(seed: int, per_stratum: int, split: str):
+    if ASSEMBLY_V:
+        return sample_compound_v09(seed, per_stratum, split)
     if ASSEMBLY_IV:
         return sample_compound_v08(seed, per_stratum, split)
     if ASSEMBLY_III:
@@ -186,6 +195,8 @@ def _sample(seed: int, per_stratum: int, split: str):
 
 
 def _make_episode(cond, rng):
+    if ASSEMBLY_V:
+        return AssemblyVEpisode(cond, rng)
     if ASSEMBLY_IV:
         return AssemblyIVEpisode(cond, rng)
     if ASSEMBLY_III:
@@ -232,7 +243,7 @@ def _failed_episode_row(cond, episode: int, terminal_reason: str) -> dict:
     }
     if COMPOUND:
         row.update({
-            "task": compound_record_task_v08(cond.compound) if ASSEMBLY_IV else cond.compound.record_task(),
+            "task": compound_record_task_v09(cond.compound) if ASSEMBLY_V else compound_record_task_v08(cond.compound) if ASSEMBLY_IV else cond.compound.record_task(),
             "tier": cond.compound.tier,
             "steps_done": 0,
             "steps_in_order": 0,
@@ -644,7 +655,7 @@ def _worker(conn, seed: int, per_stratum: int, indices: list[int], stride: int, 
                         row["n_steps"] = cinfo["n_steps"]
                         row["credit_by_kind"] = cinfo["per_kind"]
                         row["step_results"] = step_results_v08(e) if ASSEMBLY_IV else step_results(e)
-                        row["events"] = compound_record_events_v08(e.events_fired) if ASSEMBLY_IV else record_events(e)
+                        row["events"] = compound_record_events_v09(e.events_fired) if ASSEMBLY_V else compound_record_events_v08(e.events_fired) if ASSEMBLY_IV else record_events(e)
                         row["events_fired"] = cinfo["events"]
                         row["parts_lost"] = int(e.parts_lost)
                         row["nist_profile"] = _PROFILE_NAME
@@ -1336,7 +1347,9 @@ class NistLiteReferee(Referee):
             },
         }
         # Always print the active profile so image/preview logs prove the bake.
-        if ASSEMBLY_IV:
+        if ASSEMBLY_V:
+            _asm = "V"
+        elif ASSEMBLY_IV:
             _asm = "IV"
         elif ASSEMBLY_III:
             _asm = "III"

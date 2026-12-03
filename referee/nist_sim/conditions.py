@@ -275,9 +275,9 @@ def active_ranges() -> dict[str, tuple[float, float]]:
 
     out = {k: tuple(v) for k, v in RANGES.items()}
     p = _profile.get()
-    if p.name in ("v06", "v07", "v08"):
+    if p.name in ("v06", "v07", "v08", "v09"):
         out["clearance"] = tuple(p.clearance)
-        if p.name == "v08":
+        if p.name in ("v08", "v09"):
             # Wider dynamics axes on the public training draw; referee held-out stretches further
             # via reserved LHS + per-episode DYN_* stretch in compound_v08.
             out["friction"] = (0.25, 1.6)
@@ -287,6 +287,21 @@ def active_ranges() -> dict[str, tuple[float, float]]:
             out["pose_bias_xy"] = (0.005, 0.012)
             out["peg_bias_delta"] = (0.0060, 0.0130)
             out["bias_drift"] = (0.000015, 0.000080)
+            if p.name == "v09":
+                out.update({
+                    "friction": (0.18, 1.9),
+                    "peg_mass": (0.0035, 0.085),
+                    "gain_scale": (0.35, 1.85),
+                    "act_delay": (0.0, 1.8),
+                    "obs_noise": (0.0010, 0.0045),
+                    "obs_noise_rad": (0.012, 0.085),
+                    "dropout_prob": (0.02, 0.24),
+                    "pose_bias_xy": (0.005, 0.015),
+                    "peg_bias_delta": (0.005, 0.017),
+                    "bias_drift": (0.000015, 0.00010),
+                    "backlash": (0.00004, 0.00055),
+                    "chamfer": (0.25, 1.15),
+                })
     return out
 
 
@@ -374,6 +389,7 @@ class EpisodeConditions:
     friction: float
     peg_mass: float
     gain_scale: float
+    # Optional v09 hidden physical/sensor parameters are added after required fields.
     obs_noise: float
     obs_noise_rad: float
     dropout_prob: float
@@ -400,6 +416,12 @@ class EpisodeConditions:
     glitch_rate: float = 0.0  # per-step chance of an estimate glitch burst (v0.5.1)
     backlash: float = 0.0
     chamfer: float = 0.5
+    # v09 hidden physical/sensor parameters; never serialized publicly.
+    act_lag: float = 1.0
+    damping_scale: float = 1.0
+    sensor_latency: int = 0
+    # Construction-only v09 layout retry entropy; excluded from public records.
+    layout_seed: int = 0
     # Hidden search-scale cue (not in obs): spiral pitch that fits this episode's
     # clearance/chamfer. Scripts cannot read it; learners can infer from contact.
     search_pitch: float = 0.0002
@@ -508,9 +530,10 @@ def _map(u: np.ndarray, lo: float, hi: float, gap: list[float] | None, inside: b
     return np.where(x >= a, x + (b - a), x)
 
 
-def _lhs(rng: np.random.Generator, k: int, reserved: dict, inside: bool) -> dict[str, np.ndarray]:
+def _lhs(rng: np.random.Generator, k: int, reserved: dict, inside: bool,
+         ranges: dict[str, tuple[float, float]] | None = None) -> dict[str, np.ndarray]:
     out = {}
-    for name, (lo, hi) in active_ranges().items():
+    for name, (lo, hi) in (ranges or active_ranges()).items():
         u = (rng.permutation(k) + rng.uniform(0, 1, k)) / k
         out[name] = _map(u, lo, hi, reserved.get(name), inside)
     return out
@@ -738,17 +761,31 @@ def sample_episodes(
     if inside and not reserved:
         raise RuntimeError("no reserved ranges in this build")
     rng = np.random.default_rng(np.random.SeedSequence([seed, 0x4E495354, *build_salt()]))
+    from . import profile as _profile
     ranges = active_ranges()
+    lhs_ranges = ranges
+    private_live = False
+    if not inside:
+        try:
+            private = json.loads(RESERVED_PATH.read_text())
+            if private.get("profile") == "v09" and isinstance(private.get("live_ranges"), dict):
+                if _profile.get().name != "v09":
+                    raise RuntimeError("v09 private ranges cannot be used by another profile")
+                lhs_ranges = {name: tuple(map(float, private["live_ranges"][name])) for name in ranges}
+                reserved = {name: private["reserved_ranges"][name] for name in reserved}
+                private_live = True
+        except FileNotFoundError:
+            pass
     rc = {k: list(v) for k, v in ranges.items()}
     eps: list[EpisodeConditions] = []
     for k_pegs, bucket in strata():
-        lhs = _lhs(rng, episodes_per_stratum, reserved, inside)
+        lhs = _lhs(rng, episodes_per_stratum, reserved, inside, lhs_ranges)
         tiers = _assign_tiers(rng, episodes_per_stratum)
         for j in range(episodes_per_stratum):
             tier = tiers[j]
             slot_ids = sorted(rng.choice(N_SLOTS, size=k_pegs, replace=False).tolist())
             # Held-out families: one active slot on the reserved hard tier.
-            held_slot = int(rng.choice(slot_ids)) if (inside and tier == "hard") else None
+            held_slot = int(rng.choice(slot_ids)) if ((inside or (private_live and tier == "hard")) and tier == "hard") else None
             layout = draw_layout(rng, held_slot)
             # ---- tier-dependent starts / clutter / anti-scripting scales ----
             if tier == "easy":
@@ -815,17 +852,17 @@ def sample_episodes(
             dmag = float(lhs["peg_bias_delta"][j]) * delta_scale
             dang = _u(rng, 0, 2 * math.pi)
             peg_delta = (dmag * math.cos(dang), dmag * math.sin(dang))
-            clr = min(ranges["clearance"][1], float(lhs["clearance"][j]) + clear_boost)
+            clr = min(lhs_ranges["clearance"][1], float(lhs["clearance"][j]) + clear_boost)
             # Exact clearance must not land on a coarse midpoint (record privacy).
             for _mid in CLEARANCE_CLASS_MIDPOINT.values():
                 if abs(clr - _mid) < 1e-12:
-                    clr = min(ranges["clearance"][1], _mid + 1e-6)
+                    clr = min(lhs_ranges["clearance"][1], _mid + 1e-6)
                     break
             ch = max(chamfer_floor, float(lhs["chamfer"][j]))
             search_pitch = 0.00008 + 0.55 * clr + 0.00012 * ch
-            lo_n, hi_n = RANGES["obs_noise"]
+            lo_n, hi_n = lhs_ranges["obs_noise"]
             obs_noise = float(np.clip(float(lhs["obs_noise"][j]) * noise_scale, lo_n * 0.25, hi_n))
-            lo_r, hi_r = RANGES["obs_noise_rad"]
+            lo_r, hi_r = lhs_ranges["obs_noise_rad"]
             obs_noise_rad = float(
                 np.clip(float(lhs["obs_noise_rad"][j]) * noise_scale, lo_r * 0.25, hi_r)
             )

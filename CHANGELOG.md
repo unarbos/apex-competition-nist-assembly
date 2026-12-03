@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0 — DRAFT, breaking; not released
+
+- Add Assembly V (`v09`) with broader physical and sensor randomization,
+  procedural geometry/start/layout variation, and additional mid-episode
+  actuator, damping, backlash, and sensor-response changes.
+- Derive wider private live regions and reserved regions from the existing
+  referee build secret; held-out geometry families remain absent from public
+  development draws.
+- Preserve the `[B,320]` to `[B,5]` stateless ONNX contract, exact observation
+  layout, full-precision action echo, v0.8 scoring/completion predicates,
+  horizons, and referee/player timeouts.
+- This draft retains released v0.8.7 image digests as placeholders and does not
+  publish images. Any future switch requires at least 24 hours' notice to
+  Macrocosmos on issue #45.
+
 ## 0.8.7 — 2026-11-30
 
 - Restore the v0.8.5 full-precision `last_action` observation echo. Observations
