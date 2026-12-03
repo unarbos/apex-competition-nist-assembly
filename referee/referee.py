@@ -102,7 +102,7 @@ def _frame_limits(conds, slices, stride: int, records_enabled: bool):
     return limits
 
 # NIST_PROFILE=v07 / v06 still select prior compound tasks for A/B and regression.
-os.environ.setdefault("NIST_PROFILE", "v09")
+os.environ.setdefault("NIST_PROFILE", "v08")
 
 from gym_v1.client import PlayerClient, PlayerError
 from gym_v1.referee import GameResult, Referee, RefereeContext

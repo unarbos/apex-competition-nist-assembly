@@ -5,7 +5,10 @@
 This is a **breaking difficulty change**, not a live release. The draft does not
 publish images, change release workflows, or change the v0.8.7 image digest pins.
 Any switch requires at least 24 hours' notice to Macrocosmos on issue #45.
-v0.8.7 remains the released profile while this draft is evaluated.
+v0.8.7 remains the released profile while this draft is evaluated. To preserve
+that released default without modifying CI, the draft image still defaults to
+`v08`; calibration selects `NIST_PROFILE=v09` explicitly. A reviewed activation
+change must select the new profile in the release configuration at switch time.
 
 ## Goal
 
