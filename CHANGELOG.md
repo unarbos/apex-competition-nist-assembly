@@ -7,7 +7,8 @@
   actuator, damping, backlash, and sensor-response changes.
 - Derive wider private live regions and reserved regions from the existing
   referee build secret; held-out geometry families remain absent from public
-  development draws.
+  development draws. Bound secret-derived ranges, sampled values, and event-time
+  backlash/drift multipliers to explicit physical domains.
 - Preserve the `[B,320]` to `[B,5]` stateless ONNX contract, exact observation
   layout, full-precision action echo, v0.8 scoring/completion predicates,
   horizons, and referee/player timeouts.
