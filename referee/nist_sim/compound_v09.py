@@ -241,7 +241,7 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         self._sensor_latency = int(getattr(self.c, "sensor_latency", 0))
         self._lag = float(getattr(self.c, "act_lag", 1.0))
         initial = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
-        self._sensor_history = [initial.copy() for _ in range(self._sensor_latency + 1)]
+        self._sensor_history = [initial.copy() for _ in range(self._sensor_latency)]
 
     def _step_without_key_detent(self, action: np.ndarray, *, key_detent: bool = False) -> None:
         lag = self._lag
@@ -264,7 +264,7 @@ class AssemblyVEpisode(AssemblyIVEpisode):
             self._sensor_latency = int(np.clip(ev["steps"], 0, 4))
             self._bias_drift *= float(ev["drift"])
             current = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
-            self._sensor_history = [current.copy() for _ in range(self._sensor_latency + 1)]
+            self._sensor_history = [current.copy() for _ in range(self._sensor_latency)]
         else:
             super()._fire_event(ev)
             return
@@ -275,7 +275,7 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         if not self._sensor_history:
             self._sensor_history = [current.copy()]
         self._sensor_history.append(current)
-        if len(self._sensor_history) > self._sensor_latency + 1:
+        if len(self._sensor_history) > self._sensor_latency:
             self._sensor_history.pop(0)
         delayed = self._sensor_history[0].copy()
         # Delay only physical feedback. Full-precision action echo and public

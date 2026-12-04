@@ -156,7 +156,29 @@ def test_observation_layout_and_latency_have_no_hidden_channels():
     ep = AssemblyVEpisode(cond, np.random.default_rng(8))
     obs = ep.observe(np.random.default_rng(9))
     assert len(obs) == 320
-    assert len(ep._sensor_history) == 4
+    assert len(ep._sensor_history) == 3
+    # N steps of latency means N stale responses, not N + 1 duplicate
+    # initial responses. Compare with the exact base-class public boundary.
+    from nist_sim.compound_v08 import AssemblyIVEpisode
+    raw = AssemblyIVEpisode.observe(ep, np.random.default_rng(10))
+    delayed = ep.observe(np.random.default_rng(10))
+    np.testing.assert_array_equal(delayed[:16], raw[:16])
+    assert len(ep._sensor_history) == 3
+    ep.step(np.zeros(5))
+    for _ in range(2):
+        current = AssemblyIVEpisode.observe(ep, np.random.default_rng(13))
+        delayed = ep.observe(np.random.default_rng(13))
+        np.testing.assert_array_equal(delayed[:16], raw[:16])
+    current = AssemblyIVEpisode.observe(ep, np.random.default_rng(13))
+    delayed = ep.observe(np.random.default_rng(13))
+    np.testing.assert_array_equal(delayed[:16], current[:16])
+    assert not np.array_equal(delayed[:16], raw[:16])
+    ep_zero = AssemblyVEpisode(cond, np.random.default_rng(8))
+    ep_zero._sensor_latency = 0
+    ep_zero._sensor_history.clear()
+    zero_current = AssemblyIVEpisode.observe(ep_zero, np.random.default_rng(14))
+    zero_delayed = ep_zero.observe(np.random.default_rng(14))
+    np.testing.assert_array_equal(zero_delayed[:16], zero_current[:16])
     prev = AssemblyVEpisode.observe
     seen = []
     def guarded(self, noise_rng):
