@@ -157,21 +157,24 @@ def test_observation_layout_and_latency_have_no_hidden_channels():
     obs = ep.observe(np.random.default_rng(9))
     assert len(obs) == 320
     assert len(ep._sensor_history) == 3
-    # N steps of latency means N stale responses, not N + 1 duplicate
-    # initial responses. Compare with the exact base-class public boundary.
+    # N action steps of latency means N stale responses. Observation calls
+    # alone do not advance the queue. Compare with the base public boundary.
     from nist_sim.compound_v08 import AssemblyIVEpisode
     raw = AssemblyIVEpisode.observe(ep, np.random.default_rng(10))
     delayed = ep.observe(np.random.default_rng(10))
     np.testing.assert_array_equal(delayed[:16], raw[:16])
     assert len(ep._sensor_history) == 3
-    ep.step(np.zeros(5))
     for _ in range(2):
+        ep.step(np.zeros(5))
         current = AssemblyIVEpisode.observe(ep, np.random.default_rng(13))
         delayed = ep.observe(np.random.default_rng(13))
         np.testing.assert_array_equal(delayed[:16], raw[:16])
+    expected = ep._sensor_history[1].copy()
+    ep.step(np.zeros(5))
     current = AssemblyIVEpisode.observe(ep, np.random.default_rng(13))
     delayed = ep.observe(np.random.default_rng(13))
-    np.testing.assert_array_equal(delayed[:16], current[:16])
+    np.testing.assert_array_equal(delayed[:16], expected[:16])
+    assert not np.array_equal(delayed[:16], current[:16])
     assert not np.array_equal(delayed[:16], raw[:16])
     ep_zero = AssemblyVEpisode(cond, np.random.default_rng(8))
     ep_zero._sensor_latency = 0
@@ -199,3 +202,74 @@ def test_observation_layout_and_latency_have_no_hidden_channels():
         AssemblyVEpisode.observe = prev
     # Only physical feedback is delayed; task and full-precision action echo are current.
     assert ep._sensor_history[0].shape == (320,)
+
+
+def test_layout_retries_restore_condition_and_respect_final_board_pose(monkeypatch):
+    import dataclasses
+    from nist_sim import compound_v09 as v09
+    _, conds = sample_compound_v09(7, 1, "live")
+    cond = copy.deepcopy(conds[0])
+    before = dataclasses.asdict(cond)
+    original = v09._space_free_parts_v09
+    calls = 0
+
+    def fail_once(rng, candidate, spec):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("intentional placement retry")
+        original(rng, candidate, spec)
+
+    monkeypatch.setattr(v09, "_space_free_parts_v09", fail_once)
+    v09._regenerate_layout_v09(np.random.default_rng(18), cond, cond.compound.tier)
+    assert calls == 2
+    assert len(cond.pegs) <= C.N_SLOTS
+    assert len(cond.slot_bias_list) == len(cond.pegs)
+    assert len(cond.peg_bias_delta_list) == len(cond.pegs)
+    for slot in cond.slots:
+        x, y = C.slot_world_xy(cond.board_xy, cond.board_yaw, slot)
+        assert abs(x) + slot.outer_radius() <= 0.135
+        assert abs(y) + slot.outer_radius() <= 0.135
+    assert len(before["slots"]) == len(cond.slots)
+
+
+def test_lag_preserves_inherited_disturbance_target_delta():
+    _, conds = sample_compound_v09(7, 1, "live")
+    cond = copy.deepcopy(conds[0])
+    cond.act_lag = 0.15
+    ep = AssemblyVEpisode(cond, np.random.default_rng(9))
+    before = ep.target.copy()
+    ep.c.disturbance = 1.0
+    ep.c.disturbance_target = "board"
+    ep.c.disturbance_step = 0
+    ep._apply_disturbance()
+    disturbed = ep.target.copy()
+    assert not np.array_equal(before, disturbed)
+    ep.c.disturbance = 0.0
+    ep.step(np.zeros(5))
+    np.testing.assert_allclose(ep._command_target, disturbed, atol=1e-12)
+
+
+def test_sensor_latency_is_step_based_and_repeated_observations_are_stable():
+    _, conds = sample_compound_v09(7, 1, "live")
+    cond = copy.deepcopy(conds[0])
+    cond.sensor_latency = 3
+    ep = AssemblyVEpisode(cond, np.random.default_rng(8))
+    initial = ep.observe(np.random.default_rng(10))
+    for _ in range(4):
+        repeated = ep.observe(np.random.default_rng(11))
+        np.testing.assert_array_equal(repeated[:16], initial[:16])
+        assert len(ep._sensor_history) == 3
+    for _ in range(2):
+        ep.step(np.zeros(5))
+        delayed = ep.observe(np.random.default_rng(12))
+        np.testing.assert_array_equal(delayed[:16], initial[:16])
+    ep.step(np.zeros(5))
+    delayed = ep.observe(np.random.default_rng(12))
+    assert not np.array_equal(delayed[:16], initial[:16])
+    assert len(ep._sensor_history) == 3
+    ep._sensor_latency = 0
+    ep._sensor_history.clear()
+    for _ in range(3):
+        current = ep.observe(np.random.default_rng(13))
+        assert np.isfinite(current).all() and len(ep._sensor_history) == 0

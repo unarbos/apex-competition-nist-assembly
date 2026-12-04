@@ -48,6 +48,19 @@ def _scale_geometry_v09(rng: np.random.Generator, cond: EpisodeConditions) -> No
         factor = float(rng.uniform(*PUBLIC_SIZE_SCALE_V09)) * scale
         slot.size = float(np.clip(size * factor, 0.0035, 0.017))
         slot.params = params
+    for peg in cond.pegs:
+        peg.offset_xy = (peg.offset_xy[0] * scale, peg.offset_xy[1] * scale)
+        peg.height *= scale
+        if rng.random() < 0.35:
+            peg.yaw_err = float(rng.uniform(-math.pi, math.pi))
+    for block in cond.clutter:
+        block.offset_xy = (block.offset_xy[0] * scale, block.offset_xy[1] * scale)
+        block.size_xy = (block.size_xy[0] * scale, block.size_xy[1] * scale)
+        block.height *= scale
+    # Validate slot bounds against the final board pose, not the old pose.
+    cond.board_xy = (float(rng.uniform(-PUBLIC_BOARD_XY_V09, PUBLIC_BOARD_XY_V09)),
+                     float(rng.uniform(-PUBLIC_BOARD_XY_V09, PUBLIC_BOARD_XY_V09)))
+    cond.board_yaw = float(rng.uniform(-PUBLIC_BOARD_YAW_V09, PUBLIC_BOARD_YAW_V09))
     order = sorted(range(len(cond.slots)), key=lambda i: -cond.slots[i].outer_radius())
     for _ in range(C.LAYOUT_REDRAWS):
         if C._place_slots(rng, cond.slots, order) and all(
@@ -59,18 +72,6 @@ def _scale_geometry_v09(rng: np.random.Generator, cond: EpisodeConditions) -> No
             break
     else:
         raise RuntimeError("v09 could not place resized non-overlapping slots")
-    for peg in cond.pegs:
-        peg.offset_xy = (peg.offset_xy[0] * scale, peg.offset_xy[1] * scale)
-        peg.height *= scale
-        if rng.random() < 0.35:
-            peg.yaw_err = float(rng.uniform(-math.pi, math.pi))
-    for block in cond.clutter:
-        block.offset_xy = (block.offset_xy[0] * scale, block.offset_xy[1] * scale)
-        block.size_xy = (block.size_xy[0] * scale, block.size_xy[1] * scale)
-        block.height *= scale
-    cond.board_xy = (float(rng.uniform(-PUBLIC_BOARD_XY_V09, PUBLIC_BOARD_XY_V09)),
-                     float(rng.uniform(-PUBLIC_BOARD_XY_V09, PUBLIC_BOARD_XY_V09)))
-    cond.board_yaw = float(rng.uniform(-PUBLIC_BOARD_YAW_V09, PUBLIC_BOARD_YAW_V09))
 
 
 def _space_free_parts_v09(rng: np.random.Generator, cond: EpisodeConditions, spec) -> None:
@@ -177,18 +178,23 @@ def _harden_starts_v09(cond: EpisodeConditions) -> None:
 
 
 def _regenerate_layout_v09(rng: np.random.Generator, cond: EpisodeConditions, tier: str) -> None:
-    """Regenerate geometry and its dependent graph from the original base condition."""
+    """Regenerate geometry and its dependent graph from an immutable base condition."""
+    original = copy.deepcopy(cond)
     for _ in range(C.LAYOUT_REDRAWS):
+        candidate = copy.deepcopy(original)
         try:
-            _scale_geometry_v09(rng, cond)
-            _extend_pegs(rng, cond, TIER_CFG_V08[tier]["extra_pegs"])
-            _harden_starts_v09(cond)
-            spec = _make_compound_graph_v08(rng, cond, tier)
-            _space_free_parts_v09(rng, cond, spec)
+            _scale_geometry_v09(rng, candidate)
+            _extend_pegs(rng, candidate, TIER_CFG_V08[tier]["extra_pegs"])
+            _harden_starts_v09(candidate)
+            spec = _make_compound_graph_v08(rng, candidate, tier)
+            _space_free_parts_v09(rng, candidate, spec)
         except RuntimeError:
             continue
         spec.events = [(_draw_event_v09(rng) if rng.random() < 0.70 else ev) if ev is not None else None
                        for ev in spec.events]
+        candidate.compound = spec
+        for field in candidate.__dataclass_fields__:
+            setattr(cond, field, getattr(candidate, field))
         cond.compound = spec
         return
     raise RuntimeError("v09 could not construct a complete assembly layout")
@@ -244,13 +250,30 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         self._sensor_history = [initial.copy() for _ in range(self._sensor_latency)]
 
     def _step_without_key_detent(self, action: np.ndarray, *, key_detent: bool = False) -> None:
+        # Retain the inherited internal entry point for compatibility. v0.8's
+        # public step invokes it directly, so v0.9 wraps that public step below.
+        super()._step_without_key_detent(action, key_detent=key_detent)
+
+    def step(self, action: np.ndarray) -> None:
+        if self.done:
+            return
         lag = self._lag
         if self._command_target is None:
             self._command_target = self.target.copy()
         self._command_target += lag * (self.target - self._command_target)
-        # An ordinary actuator setpoint, not qpos/qvel or scoring mutation.
+        # Keep the incoming target (including inherited disturbance deltas) as
+        # the integration base. Only the filtered setpoint enters base physics.
+        desired = self.target.copy()
         self.target = self._command_target.copy()
-        super()._step_without_key_detent(action, key_detent=key_detent)
+        before = self.steps
+        super().step(action)
+        self._command_target = self.target + (desired - self._command_target)
+        self.target = self._command_target.copy()
+        if self._sensor_latency and self.steps > before:
+            current = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
+            self._sensor_history.append(current)
+            if len(self._sensor_history) > self._sensor_latency:
+                self._sensor_history.pop(0)
 
     def _fire_event(self, ev: dict) -> None:
         kind = ev["kind"]
@@ -272,12 +295,9 @@ class AssemblyVEpisode(AssemblyIVEpisode):
 
     def observe(self, noise_rng: np.random.Generator) -> np.ndarray:
         current = AssemblyIVEpisode.observe(self, noise_rng).astype(np.float64)
-        if not self._sensor_history:
-            self._sensor_history = [current.copy()]
-        self._sensor_history.append(current)
-        if len(self._sensor_history) > self._sensor_latency:
-            self._sensor_history.pop(0)
-        delayed = self._sensor_history[0].copy()
+        # Latency advances only on real action steps. Repeated observation calls
+        # must not drain stale physical feedback or mutate the sensor queue.
+        delayed = self._sensor_history[0].copy() if self._sensor_latency else current.copy()
         # Delay only physical feedback. Full-precision action echo and public
         # task bookkeeping remain current and no hidden state is substituted.
         delayed[16:21] = current[16:21]
