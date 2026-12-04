@@ -734,11 +734,15 @@ class NistLiteReferee(Referee):
                             daemon=True,
                         )
                         p.start()
-                    finally:
-                        # Only the child may retain these endpoints. A retained
-                        # readiness writer would itself hide an early worker death.
-                        child_conn.close()
+                        # The child owns its writer immediately after fork. Close
+                        # ours before waiting so an unscheduled child's early exit
+                        # still produces EOF rather than depending on a later child
+                        # running first and indirectly closing this descriptor.
                         ready_writer.close()
+                    finally:
+                        # Only the child may retain its command endpoint. A retained
+                        # parent copy would hide an early worker death on this pipe.
+                        child_conn.close()
                     try:
                         # A one-way pipe cannot poll forever after its only writer
                         # exits. Do not impose a deadline on healthy setup.
@@ -748,6 +752,10 @@ class NistLiteReferee(Referee):
                     finally:
                         ready_reader.close()
                     if ready != b"\0":
+                        # EOF can precede the child's actual exit by a few
+                        # instructions. Reap it briefly before terminating so
+                        # an already-exiting worker retains its own exit status.
+                        p.join(timeout=1.0)
                         raise RuntimeError("referee worker exited before readiness")
                     worker_info.append({"conn": parent_conn, "proc": p, "indices": sl})
                     p = None
@@ -783,6 +791,7 @@ class NistLiteReferee(Referee):
                 info["recv_expected"] = None
                 info["max_frame"] = frame_limits[w]
                 info["recv_stalled_since"] = None
+                info["retry_checked_at"] = None
                 info["request_failed"] = False
                 info["request_failed_at"] = None
                 info["send_buffer"] = bytearray()
@@ -984,6 +993,19 @@ class NistLiteReferee(Referee):
                                     if refreshed:
                                         # New bytes extend a still-incomplete frame's
                                         # deadline; transport progress is not failure.
+                                        info["retry_checked_at"] = None
+                                        continue
+                                if part is _FRAME_INCOMPLETE:
+                                    # A retry may have consumed new bytes and cleared
+                                    # the old deadline. Its fresh deadline must win;
+                                    # only an unchanged EAGAIN deadline receives one
+                                    # bounded grace interval per actual stall.
+                                    if info["recv_stalled_since"] != before_stalled_since:
+                                        info["retry_checked_at"] = None
+                                        continue
+                                    checked_at = info["retry_checked_at"]
+                                    if checked_at is None:
+                                        info["retry_checked_at"] = now
                                         continue
                                 if part is not _FRAME_INCOMPLETE:
                                     if part is not None:
