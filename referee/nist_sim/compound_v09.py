@@ -24,6 +24,7 @@ from .compound_v08 import (
     _make_compound_graph_v08,
 )
 from .conditions import EpisodeConditions, slot_world_xy
+from .reserve import PHYSICAL_RANGE_BOUNDS
 
 
 DYN_LAG_V09 = (0.15, 0.70)  # first-order target response; 1.0 is old immediate target
@@ -132,7 +133,8 @@ def _stretch_dynamics_v09(rng: np.random.Generator, cond: EpisodeConditions) -> 
     _stretch_dynamics_v08(rng, cond)
     cond.act_lag = float(rng.uniform(*DYN_LAG_V09))
     cond.damping_scale = float(rng.uniform(*DYN_DAMPING_V09))
-    cond.backlash = min(0.0008, cond.backlash * float(rng.uniform(*DYN_BACKLASH_V09)))
+    cond.backlash = min(PHYSICAL_RANGE_BOUNDS["backlash"][1],
+                        cond.backlash * float(rng.uniform(*DYN_BACKLASH_V09)))
     cond.sensor_latency = int(rng.integers(0, 4))
 
 
@@ -282,10 +284,12 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         elif kind == "damping":
             self.model.dof_damping[:4] = self._base_damping[:4] * float(ev["scale"])
         elif kind == "backlash":
-            self._backlash = max(0.0, self._backlash * float(ev["scale"]))
+            upper = PHYSICAL_RANGE_BOUNDS["backlash"][1]
+            self._backlash = min(upper, max(0.0, self._backlash * float(ev["scale"])))
         elif kind == "sensor":
             self._sensor_latency = int(np.clip(ev["steps"], 0, 4))
-            self._bias_drift *= float(ev["drift"])
+            upper = PHYSICAL_RANGE_BOUNDS["bias_drift"][1]
+            self._bias_drift = min(upper, max(0.0, self._bias_drift * float(ev["drift"])))
             current = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
             self._sensor_history = [current.copy() for _ in range(self._sensor_latency)]
         else:

@@ -114,7 +114,9 @@ latency and backlash are nonnegative; probabilities stay in `[0,1]`; and
 clearance/chamfer remain within their implemented geometric domains. A
 256-secret regression checks every live interval and the final post-stretch
 values of sampled episodes, not only the JSON ranges. Event-time friction and
-gain multipliers retain their existing positive physical domains.
+gain multipliers retain their existing positive physical domains; event-time
+backlash and sensor drift multipliers cannot exceed the same physical ceilings
+used during initial sampling.
 
 The actual reserved values, seeds, family selection and build entropy are not
 committed, logged publicly or derivable from public fixtures. Public seeds remain

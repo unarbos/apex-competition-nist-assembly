@@ -182,6 +182,26 @@ def test_256_secrets_produce_physical_live_ranges_and_episode_values(monkeypatch
             assert 0 <= cond.backlash < 0.004
             assert 0.25 <= cond.chamfer <= 1.15
             assert 0.00010 <= cond.clearance <= 0.00068
+            for name in ("slot_bias_list", "clutter_bias_list"):
+                for delta in getattr(cond, name):
+                    assert np.linalg.norm(delta) <= PHYSICAL_RANGE_BOUNDS["pose_bias_xy"][1]
+            assert all(abs(value) <= PHYSICAL_RANGE_BOUNDS["pose_bias_yaw"][1]
+                       for value in cond.slot_bias_yaw_list)
+
+
+def test_event_multipliers_respect_physical_domains():
+    _, conds = sample_compound_v09(7, 1, "public")
+    ep = AssemblyVEpisode(copy.deepcopy(conds[0]), np.random.default_rng(8))
+    ep._backlash = PHYSICAL_RANGE_BOUNDS["backlash"][1]
+    ep._fire_event({"kind": "backlash", "scale": 2.4})
+    assert ep._backlash == PHYSICAL_RANGE_BOUNDS["backlash"][1]
+    ep._backlash = -1.0
+    ep._fire_event({"kind": "backlash", "scale": 2.4})
+    assert ep._backlash == 0.0
+    ep._bias_drift = PHYSICAL_RANGE_BOUNDS["bias_drift"][1]
+    ep._fire_event({"kind": "sensor", "steps": 4, "drift": 1.8})
+    assert ep._bias_drift == PHYSICAL_RANGE_BOUNDS["bias_drift"][1]
+    assert ep._sensor_latency == 4
 
 
 def test_reserved_split_rejects_unprovisioned_development_build():

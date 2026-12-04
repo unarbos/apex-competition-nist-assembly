@@ -47,8 +47,13 @@ def bound_live_range(name: str, lo: float, hi: float) -> list[float]:
     lower, upper = PHYSICAL_RANGE_BOUNDS[name]
     bounded = [max(lower, min(upper, float(lo))),
                max(lower, min(upper, float(hi)))]
-    if not all(np.isfinite(bounded)) or bounded[0] > bounded[1]:
+    if not all(np.isfinite([lo, hi])) or lo > hi:
         raise ValueError(f"invalid live range for {name!r}: {lo!r}, {hi!r}")
+    if not np.isfinite(bounded).all() or bounded[0] > bounded[1]:
+        raise ValueError(f"physical bounds cannot contain live range for {name!r}")
+    public_lo, public_hi = active_ranges()[name]
+    if bounded[0] > public_lo or bounded[1] < public_hi:
+        raise ValueError(f"live range does not contain public range for {name!r}")
     return bounded
 
 
