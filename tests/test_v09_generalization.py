@@ -20,7 +20,7 @@ from nist_sim.compound_v09 import (
     compound_record_events_v09,
     sample_compound_v09,
 )
-from nist_sim.reserve import reserved_from_secret
+from nist_sim.reserve import PHYSICAL_RANGE_BOUNDS, reserved_from_secret
 
 import pytest
 
@@ -123,7 +123,7 @@ def test_reserved_private_build_is_wider_and_live_families_private(monkeypatch, 
     assert private["version"] == 3 and private["profile"] == "v09"
     for name, (lo, hi) in public.items():
         live_lo, live_hi = private["live_ranges"][name]
-        assert live_lo < lo and live_hi > hi
+        assert live_lo <= lo and live_hi >= hi
     path = tmp_path / "reserved.json"
     path.write_text(json.dumps(private))
     monkeypatch.setattr(C, "RESERVED_PATH", path)
@@ -132,6 +132,56 @@ def test_reserved_private_build_is_wider_and_live_families_private(monkeypatch, 
     assert C.build_salt() == [private["salt"]]
     for c in conds:
         assert set(c.public()) == set(dataclasses.replace(c, slots=[], pegs=[], clutter=[]).public())
+
+
+def test_256_secrets_produce_physical_live_ranges_and_episode_values(monkeypatch, tmp_path):
+    """Sweep range expansion and final post-stretch values, not just raw JSON."""
+    public = C.active_ranges()
+    for index in range(256):
+        private = reserved_from_secret(f"local-range-sweep-{index}")
+        assert set(private["live_ranges"]) == set(PHYSICAL_RANGE_BOUNDS) == set(public)
+        for name, (lo, hi) in private["live_ranges"].items():
+            floor, ceiling = PHYSICAL_RANGE_BOUNDS[name]
+            assert np.isfinite([lo, hi]).all()
+            assert floor <= lo <= hi <= ceiling, (index, name, lo, hi)
+            # Secret widening remains a superset of every public range.
+            assert lo <= public[name][0] and hi >= public[name][1]
+        path = tmp_path / f"reserved-{index}.json"
+        path.write_text(json.dumps(private))
+        monkeypatch.setattr(C, "RESERVED_PATH", path)
+        # Sample a different deterministic public round for each generated
+        # private realization. No realized secret or range enters assertions,
+        # test logs, fixtures, or the repository.
+        _, conds = sample_compound_v09(7 + 2 * index, 1, "live")
+        for cond in conds:
+            for name, (floor, ceiling) in PHYSICAL_RANGE_BOUNDS.items():
+                if name == "peg_bias_delta":
+                    continue  # checked against each independently directed residual below
+                if name in ("pose_bias_xy", "pose_bias_yaw"):
+                    # The scalar range is a magnitude; the realized episode
+                    # stores a signed angle or a two-vector with independent
+                    # direction. Later event rebias can add a bounded vector.
+                    value = np.asarray(getattr(cond, name), dtype=float)
+                    if name == "pose_bias_xy":
+                        value = np.linalg.norm(value)
+                    else:
+                        value = abs(value)
+                else:
+                    value = np.asarray(getattr(cond, name), dtype=float)
+                assert np.isfinite(value).all(), (index, name)
+                assert ((floor <= value) & (value <= ceiling)).all(), (index, name, value)
+            for delta in cond.peg_bias_delta_list:
+                assert 0 <= np.linalg.norm(delta) <= 0.025
+            assert cond.peg_mass > 0 and cond.friction >= 0.15
+            assert cond.gain_scale > 0 and cond.act_lag > 0
+            assert 0 < cond.damping_scale <= 2.1
+            assert 0 <= cond.act_delay <= 4
+            assert 0 <= cond.sensor_latency <= 4
+            assert 0 <= cond.dropout_prob <= 1
+            assert cond.obs_noise > 0 and cond.obs_noise_rad > 0
+            assert 0 <= cond.backlash < 0.004
+            assert 0.25 <= cond.chamfer <= 1.15
+            assert 0.00010 <= cond.clearance <= 0.00068
 
 
 def test_reserved_split_rejects_unprovisioned_development_build():

@@ -132,7 +132,7 @@ def _stretch_dynamics_v09(rng: np.random.Generator, cond: EpisodeConditions) -> 
     _stretch_dynamics_v08(rng, cond)
     cond.act_lag = float(rng.uniform(*DYN_LAG_V09))
     cond.damping_scale = float(rng.uniform(*DYN_DAMPING_V09))
-    cond.backlash *= float(rng.uniform(*DYN_BACKLASH_V09))
+    cond.backlash = min(0.0008, cond.backlash * float(rng.uniform(*DYN_BACKLASH_V09)))
     cond.sensor_latency = int(rng.integers(0, 4))
 
 

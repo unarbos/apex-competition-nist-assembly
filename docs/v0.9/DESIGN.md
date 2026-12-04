@@ -108,6 +108,14 @@ regions are wider than the public development distribution and include the
 reserved geometry families. The public repository contains only the reservation
 mechanism, public development ranges and non-secret structural tests.
 
+Secret-derived live expansion is intersected with explicit per-axis physical
+bounds before sampling. Mass, friction, gains and noise remain positive; delays,
+latency and backlash are nonnegative; probabilities stay in `[0,1]`; and
+clearance/chamfer remain within their implemented geometric domains. A
+256-secret regression checks every live interval and the final post-stretch
+values of sampled episodes, not only the JSON ranges. Event-time friction and
+gain multipliers retain their existing positive physical domains.
+
 The actual reserved values, seeds, family selection and build entropy are not
 committed, logged publicly or derivable from public fixtures. Public seeds remain
 fully usable and repeatable in a development build; they do not reproduce the

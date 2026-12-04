@@ -120,18 +120,18 @@ def _slot_walls(spec: SlotSpec, clearance: float, prefix: str, chamfer: float = 
     if poly is None:
         return _hole_walls("round", spec.r + clearance, prefix, chamfer=chamfer)
     h2 = BLOCK_H / 2
-    funnel = 0.00015 + 0.0004 * float(np.clip(chamfer, 0.0, 1.0))
+    funnel = 0.00015 + 0.0004 * float(np.clip(chamfer, 0.0, 1.15))
     geoms = _poly_walls(poly, clearance, h2 * 0.7, h2 * 0.7, f"{prefix}_w")
     geoms += _poly_walls(poly, clearance + funnel, BLOCK_H - h2 * 0.35, h2 * 0.35, f"{prefix}_lip")
     return "\n".join(geoms)
 
 
 def _hole_walls(shape: str, r_hole: float, prefix: str, chamfer: float = 0.0) -> str:
-    """Hole wall geoms. ``chamfer`` in [0,1] adds a slightly wider upper lip."""
+    """Hole wall geoms. ``chamfer`` in [0,1.15] adds a slightly wider upper lip."""
     geoms = []
     h2 = BLOCK_H / 2
-    # Entry funnel: upper third of the hole is wider by up to ~0.4 mm.
-    funnel = 0.00015 + 0.0004 * float(np.clip(chamfer, 0.0, 1.0))
+    # Entry funnel: upper third of the hole is wider by up to ~0.46 mm.
+    funnel = 0.00015 + 0.0004 * float(np.clip(chamfer, 0.0, 1.15))
 
     def _square(r: float, z0: float, hz: float, tag: str) -> None:
         outer = r + WALL_T
