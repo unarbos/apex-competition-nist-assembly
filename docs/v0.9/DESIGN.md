@@ -123,9 +123,18 @@ live build's private draw.
 
 ## 4. Evaluation gates
 
-Calibration uses public development seeds only, with no seed selection based on
-scores. The planned ten rounds are seeds 7, 19, 31, 43, 59, 71, 83, 97, 109 and
-127, 64 complete episodes per round where feasible.
+Calibration uses both the public development distribution and a private live
+realization generated from a random throwaway test secret. The real held-out
+secret is never used. The same ten public seeds are preselected for both splits:
+7, 19, 31, 43, 59, 71, 83, 97, 109 and 127, with 64 episodes per round. Public and
+live results are reported separately; no round is selected by score. The
+throwaway secret, realized ranges and action recordings remain private.
+
+Live per-kind achievability probes explicitly stage prerequisites, then operate
+the target only through ordinary bounded five-vector actions and run finalization
+to the unchanged 920-action horizon. Their completion rates are not full-board
+reference scores. They test whether each task kind is physically achievable
+without changing its success predicate, tolerances, milestone credit or horizon.
 
 | Gate | Evidence |
 |---|---|
