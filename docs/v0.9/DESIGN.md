@@ -146,7 +146,7 @@ without changing its success predicate, tolerances, milestone credit or horizon.
 | Privileged reference | Honest actions-only, target >=0.15; no state mutation |
 | Scripts | v0.8-style privileged script and matched observation-only script |
 | Task breakdown | Completion and mean/partial credit per task kind |
-| Comparison | Side-by-side v0.8.7 and v0.9 measurements |
+| Comparison | Side-by-side public-development and live-split measurements |
 | Earlier revealed policies | Private per-policy rescoring; public count/mean/max only |
 | Real RL | At least 1,000,000 environment steps, pure and assisted reported separately |
 | Student comparison | Same observation-only script, bootstrap 95% intervals, built-image ONNX |
