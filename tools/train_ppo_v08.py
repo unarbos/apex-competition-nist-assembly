@@ -36,6 +36,13 @@ from nist_sim.compound_v08 import (  # noqa: E402
 from nist_sim.conditions import episode_seed_sequence  # noqa: E402
 from nist_sim.env import ACT_DIM  # noqa: E402
 
+if os.environ.get("NIST_PROFILE") == "v09":
+    from nist_sim.compound_v09 import AssemblyVEpisode as ActiveEpisode
+    from nist_sim.compound_v09 import sample_compound_v09 as sample_active
+else:
+    ActiveEpisode = AssemblyIVEpisode
+    sample_active = sample_compound_v08
+
 
 def load_bc_demos(path):
     """Read public observations and already-normalized residual action targets."""
@@ -69,7 +76,7 @@ def train_and_eval(args):
 
         def __init__(self, seed, per, dense, residual=False):
             self.seed, self.per, self.dense, self.residual = seed, per, dense, residual
-            _, self.conds = sample_compound_v08(seed, per, "live")
+            _, self.conds = sample_active(seed, per, "live")
             self.observation_space = spaces.Box(-np.inf, np.inf, (OBS_DIM_V08,), np.float32)
             self.action_space = spaces.Box(-1.0, 1.0, (ACT_DIM,), np.float32)
             self.i = 0
@@ -86,7 +93,7 @@ def train_and_eval(args):
                 self.i = int(self.np_random.choice(self.allowed))
             self.ss = episode_seed_sequence(self.seed, self.i)
             r1, r2 = (np.random.default_rng(s) for s in self.ss.spawn(2))
-            self.ep = AssemblyIVEpisode(self.conds[self.i], r1)
+            self.ep = ActiveEpisode(self.conds[self.i], r1)
             self.noise = r2
             if self.residual:
                 from obs_scripted_v08 import ObsScriptedPolicy
@@ -216,13 +223,13 @@ def train_and_eval(args):
     model.save(str(out / "model.zip"))
     env.close()
 
-    _, eval_conds = sample_compound_v08(args.eval_seed, args.eval_per, "live")
+    _, eval_conds = sample_active(args.eval_seed, args.eval_per, "live")
     scores, rows = [], []
     eval_t0 = time.monotonic()
     for i in range(min(args.eval_episodes, len(eval_conds))):
         ss = episode_seed_sequence(args.eval_seed, i)
         r1, r2 = (np.random.default_rng(s) for s in ss.spawn(2))
-        ep = AssemblyIVEpisode(eval_conds[i], r1)
+        ep = ActiveEpisode(eval_conds[i], r1)
         from obs_boundary_v08 import ObservationBoundary
         boundary = ObservationBoundary(ep)
         base = None
@@ -263,7 +270,7 @@ def train_and_eval(args):
     rng = np.random.default_rng(args.ci_seed)
     boot = np.mean(rng.choice(arr, (args.bootstrap, len(arr)), replace=True), axis=1) if len(arr) else np.zeros(1)
     result = {
-        "profile": "v08",
+        "profile": os.environ.get("NIST_PROFILE", "v08"),
         "algorithm": (
             "BC residual around observation-only scripted controller"
             if args.bc_only else
