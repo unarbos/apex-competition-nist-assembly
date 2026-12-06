@@ -14,10 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "referee"))
 
 from nist_sim import conditions as C
-from nist_sim.compound_v08 import compound_score_v08, step_results_v08
+from nist_sim.compound_v08 import (
+    LYING_EXTRA, REWORK_EXTRA, STEP_BUDGET_V08, TIER_CFG_V08, WAVE_EXTRA,
+    compound_score_v08, step_results_v08,
+)
 from nist_sim.compound_v09 import (
     AssemblyVEpisode,
     compound_record_events_v09,
+    horizon_v09,
     sample_compound_v09,
 )
 from nist_sim.reserve import PHYSICAL_RANGE_BOUNDS, reserved_from_secret
@@ -47,6 +51,7 @@ def test_public_ranges_are_strictly_wider_than_v08():
     assert v09["clearance"][0] < v08["clearance"][0]
     assert v09["backlash"][0] < v08["backlash"][0]
     assert get("v09").action_quant == 0.0
+    assert get("v09").steps_per_part == 0  # per-kind horizon_v09, not a fixed step budget
     assert get("v09").physics_dt == get("v08").physics_dt
     assert DYN_DELAY_EXTRA == (0, 3)
 
@@ -106,6 +111,48 @@ def test_all_seed7_resets_and_action_echo():
         # Hidden scales never enter public conditions or event records.
         public = json.dumps(ep.c.public())
         assert "act_lag" not in public and "damping_scale" not in public and "sensor_latency" not in public
+
+
+def test_horizon_uses_public_per_kind_budget_without_legacy_ceiling():
+    _, conds = sample_compound_v09(7, 8, "public")
+    assert any(c.max_steps > 920 for c in conds)
+    for cond in conds:
+        spec = cond.compound
+        budget = 0
+        for step in spec.steps:
+            budget += STEP_BUDGET_V08[step.kind]
+            if step.kind in ("insert", "rework") and cond.pegs[step.peg].start_type == "lying":
+                budget += LYING_EXTRA
+            if step.kind == "rework":
+                budget += REWORK_EXTRA
+        expected = max(400, int(TIER_CFG_V08[spec.tier]["slack"] * budget)
+                       + WAVE_EXTRA * max(0, spec.n_waves - 1))
+        assert cond.max_steps == horizon_v09(cond, spec) == expected
+        ep = AssemblyVEpisode(cond, np.random.default_rng(8))
+        assert ep.c.max_steps == expected
+        assert not ep.done
+        obs = ep.observe(np.random.default_rng(8))
+        assert obs.shape == (320,) and np.isfinite(obs).all()
+
+
+def test_horizon_reset_regeneration_preserves_formula_and_fixed_limit():
+    _, conds = sample_compound_v09(7, 1, "public")
+    original = copy.deepcopy(conds[0])
+    for _ in range(32):
+        ep = AssemblyVEpisode(copy.deepcopy(original), np.random.default_rng(8))
+        expected = horizon_v09(ep.c, ep.cs)
+        assert ep.c.max_steps == expected
+        initial = ep.observe(np.random.default_rng(9))
+        while not ep.done:
+            ep.step(np.zeros(5))
+        assert ep.steps == expected
+        assert ep.terminal_reason == "time_limit"
+        assert compound_score_v08(ep)["score"] == 0.0
+        assert all(row["credit"] == 0.0 for row in step_results_v08(ep))
+        # Task/history fields can change, but the 320-float observation contract
+        # and fixed reset horizon cannot be extended by action or idle behavior.
+        assert np.isfinite(initial).all() and initial.shape == (320,)
+        assert ep.c.max_steps == expected
 
 
 def test_public_dev_cannot_emit_held_out_families():

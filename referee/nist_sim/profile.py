@@ -93,7 +93,9 @@ PROFILES: dict[str, Profile] = {
     "v09": Profile(
         name="v09", physics_dt=0.002, action_quant=0.0, n_slots=12,
         k_values=(4, 6, 8), clearance=(0.00012, 0.00068),
-        steps_per_part=160, episodes_per_round=64, depth_patch=16,
+        # Per-kind assembly budget/slack is implemented by horizon_v09; no
+        # fixed 160-action or 920-action per-part/episode budget applies.
+        steps_per_part=0, episodes_per_round=64, depth_patch=16,
         policy_state_dim=256, collars=True, held_out_families_per_round=2,
     ),
     "v08": Profile(

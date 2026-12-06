@@ -36,9 +36,11 @@ was trained.
   Privileged calibration reads state only for planning and emits ordinary bounded
   five-vectors; it cannot set qpos, velocities, targets, latches, events or scores.
 - Completed-step scoring, physical tolerances, milestone weights, partial-credit
-  caps, equal step weighting, final perturbation settling, lost-part rules and the
-  920-action horizon remain unchanged. Difficulty is increased through the
-  distribution, never by weakening success checks or increasing partial credit.
+  caps, equal step weighting, final perturbation settling and lost-part rules
+  remain unchanged. Difficulty is increased through the distribution, never by
+  weakening success checks or increasing partial credit. The v0.9 horizon retains
+  the public per-kind budget but removes the v0.8 920-action ceiling; see the
+  fixed-per-episode formula below.
 - Per-episode seeds and deterministic repeats remain. Referee/player timeouts and
   the two-CPU resource limit remain unchanged.
 
@@ -92,13 +94,32 @@ The procedural generator varies:
 
 Start-state variation excludes free pre-grasped or near-goal credit. Scale changes
 regenerate both geometry and physical inertial properties; scoring tolerances do
-not scale with the part. Existing observation capacity, graph maximum and
-per-step budget/horizon rules remain unchanged.
+not scale with the part. Existing observation capacity and graph maximum remain
+unchanged. The public per-kind budget and slack factors also remain unchanged.
 
 Some geometry families are restricted to the private reserved split. Public
 sampling cannot emit those families, and public fixtures/tests do not enumerate
 their identities, conditions or draw frequencies. Family information reaches
 observations only through the existing noisy geometry channels.
+
+### Fixed-per-episode horizon
+
+For each v0.9 episode, sum the existing public `STEP_BUDGET_V08` entry for every
+blueprint step. Add the existing `LYING_EXTRA` for each lying insert/rework and
+`REWORK_EXTRA` for each rework step. Multiply that sum by the existing public
+tier slack, truncate to an integer, and add `WAVE_EXTRA × (n_waves - 1)`. The
+horizon is `max(400, result)`; unlike v0.8, it has no 920-action ceiling.
+
+This is the smallest structural correction that retains the already-public
+per-kind budget. The horizon is fixed at reset and depends only on the public
+task/tier structure and publicly visible start flags. It does not depend on
+secret-derived dynamics, geometry, observations, actions or score. Completion
+predicates, physical tolerances, milestone caps and the scoring formula are not
+changed. In particular, the unchanged done-time term uses `done_at / max_steps`,
+so a longer horizon does not increase the reward for completing the same step at
+the same action index. A bounded horizon remains mandatory; zero and random
+policies still receive no completion credit, and idle actions cannot create new
+milestones after the unchanged attempt/scoring gates have closed.
 
 ## 3. Reserved live conditions
 
@@ -134,9 +155,9 @@ throwaway secret, realized ranges and action recordings remain private.
 
 Live per-kind achievability probes explicitly stage prerequisites, then operate
 the target only through ordinary bounded five-vector actions and run finalization
-to the unchanged 920-action horizon. Their completion rates are not full-board
+to the fixed per-episode horizon. Their completion rates are not full-board
 reference scores. They test whether each task kind is physically achievable
-without changing its success predicate, tolerances, milestone credit or horizon.
+without changing its success predicate, tolerances or milestone credit.
 
 | Gate | Evidence |
 |---|---|

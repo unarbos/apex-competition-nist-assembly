@@ -10,8 +10,10 @@
   development draws. Bound secret-derived ranges, sampled values, and event-time
   backlash/drift multipliers to explicit physical domains.
 - Preserve the `[B,320]` to `[B,5]` stateless ONNX contract, exact observation
-  layout, full-precision action echo, v0.8 scoring/completion predicates,
-  horizons, and referee/player timeouts.
+  layout, full-precision action echo, v0.8 scoring/completion predicates and
+  referee/player timeouts. Retain the public per-kind budget, slack and
+  lying/rework/wave allowances while removing the v0.8 920-action ceiling;
+  each v0.9 horizon is fixed at reset from public blueprint/tier structure.
 - This draft retains released v0.8.7 image digests as placeholders and does not
   publish images. Any future switch requires at least 24 hours' notice to
   Macrocosmos on issue #45.

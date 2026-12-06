@@ -179,6 +179,23 @@ def _harden_starts_v09(cond: EpisodeConditions) -> None:
     _harden_starts_v08(cond)
 
 
+def horizon_v09(cond: EpisodeConditions, spec) -> int:
+    """Keep the public per-kind budget, without the legacy 920-action ceiling.
+
+    Only the public tier, task kinds, lying/rework flags and wave count enter this
+    fixed-per-episode calculation. Secret-derived dynamics and geometry do not.
+    """
+    budget = 0
+    for step in spec.steps:
+        budget += STEP_BUDGET_V08[step.kind]
+        if step.kind in ("insert", "rework") and cond.pegs[step.peg].start_type == "lying":
+            budget += LYING_EXTRA
+        if step.kind == "rework":
+            budget += REWORK_EXTRA
+    slack = TIER_CFG_V08[spec.tier]["slack"]
+    return max(400, int(slack * budget) + WAVE_EXTRA * max(0, spec.n_waves - 1))
+
+
 def _regenerate_layout_v09(rng: np.random.Generator, cond: EpisodeConditions, tier: str) -> None:
     """Regenerate geometry and its dependent graph from an immutable base condition."""
     original = copy.deepcopy(cond)
@@ -194,6 +211,7 @@ def _regenerate_layout_v09(rng: np.random.Generator, cond: EpisodeConditions, ti
             continue
         spec.events = [(_draw_event_v09(rng) if rng.random() < 0.70 else ev) if ev is not None else None
                        for ev in spec.events]
+        candidate.max_steps = horizon_v09(candidate, spec)
         candidate.compound = spec
         for field in candidate.__dataclass_fields__:
             setattr(cond, field, getattr(candidate, field))

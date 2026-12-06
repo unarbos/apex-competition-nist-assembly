@@ -8,8 +8,10 @@ platform’s 1% takeover rule. Submit the policy as an ONNX file.
 > **DRAFT — breaking, not released:** version **v0.9.0** ("Assembly V", profile `v09`) broadens
 > physical/sensor randomization and varies geometry, start layouts, board pose, and graph mixtures
 > across episodes. The interface remains **`[B, 320]` → `[B, 5]`**, stateless, with the exact v0.8
-> layout and full-precision action echo. Scoring, physical tolerances, horizons, and timeouts are
-> unchanged. Scores are not comparable with v0.8.x or earlier.
+> layout and full-precision action echo. Scoring, physical tolerances and timeouts are
+> unchanged. The public per-kind budget is retained, but v0.9 replaces the 920-action
+> ceiling with a documented fixed-per-episode horizon based on the blueprint and tier.
+> Scores are not comparable with v0.8.x or earlier.
 >
 > The released image digests remain v0.8.7 placeholders; this draft does not publish images.
 > Any switch requires **at least 24 hours' notice to Macrocosmos on issue #45**. See
@@ -71,6 +73,10 @@ families are held out of live rounds. See [CALIBRATION.md](CALIBRATION.md).
   detailed kind/peg/blocked/done entries cover only the first 12 steps. Later steps have no
   additional per-step entries; remaining channels carry graph-wide aggregates, active-key index,
   horizon fraction, and lost-part count.
+- **Horizon:** existing per-kind budgets, lying/rework extras, tier slack and wave allowance,
+  fixed at reset with no 920-action ceiling. It depends only on the public blueprint/tier
+  and start flags, not secret-derived dynamics or geometry. The same step completed at the
+  same action index earns no extra credit from a longer horizon.
 
 ### Historical: v0.7.5 Assembly III
 
