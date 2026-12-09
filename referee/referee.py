@@ -1,16 +1,17 @@
-"""nist_lite REFEREE: compound multi-step assembly simulation and scoring (v0.8 Assembly IV).
+"""nist_lite REFEREE: compound multi-step assembly simulation and scoring (v0.9 Assembly V).
 
 Solo competition (NUM_PLAYERS=1). Every episode of the round is derived from the
 platform SEED plus a private build salt (release builds only). Episodes are stepped in lockstep at 25 Hz; at each control step the
 player gets one batched observation for the episodes still running and returns one
 action per episode.
 
-raw_score = mean of per-episode scores (fixed denominator). Live default is Assembly IV
-(``NIST_PROFILE=v08`` → nist_sim.compound_v08: long procedural blueprints, equal-weight
-end-state + perturbation scoring, no answer-leaking key cues). ``NIST_PROFILE=v07`` /
-``v06`` remain selectable for A/B. A fault (NaN / wrong shape / late) ends that episode;
-credit requires physically verified end states. Observation is 320-d (288-d Assembly III
-layout + 32-d blueprint encoding). Records use ``nist_lite_record/4``.
+raw_score = mean of per-episode scores (fixed denominator). The default is Assembly V
+(``NIST_PROFILE=v09`` → nist_sim.compound_v09: broader cross-episode generalization,
+a public per-kind horizon, equal-weight end-state + perturbation scoring).
+``NIST_PROFILE=v08`` / ``v07`` / ``v06`` remain selectable for A/B. A fault
+(NaN / wrong shape / late) ends that episode; credit requires physically verified
+end states. Observation is 320-d (288-d Assembly III layout + 32-d blueprint encoding).
+Records use ``nist_lite_record/4``.
 
 Cost is bounded by sim horizon only (no wall-clock round/episode caps). Same policy +
 same seed must score the same on any machine load.
@@ -101,8 +102,8 @@ def _frame_limits(conds, slices, stride: int, records_enabled: bool):
         limits.append(max(1048576, 2 * (row_limit + trajectory_limit) + 65536))
     return limits
 
-# NIST_PROFILE=v07 / v06 still select prior compound tasks for A/B and regression.
-os.environ.setdefault("NIST_PROFILE", "v08")
+# NIST_PROFILE=v08 / v07 / v06 still select prior compound tasks for A/B and regression.
+os.environ.setdefault("NIST_PROFILE", "v09")
 
 from gym_v1.client import PlayerClient, PlayerError
 from gym_v1.referee import GameResult, Referee, RefereeContext
@@ -167,6 +168,7 @@ else:
 # /4 = compound records with collars + full task + step_results (v0.6.1+).
 # /2 = v0.5 single-stage records. (/3 was the brief v0.6.0 layout; superseded.)
 RECORD_FORMAT = "nist_lite_record/4" if COMPOUND else "nist_lite_record/2"
+SPEC_VERSION = "0.9.0" if ASSEMBLY_V else "legacy"
 HISTORY_DIR = Path(os.environ.get("NIST_HISTORY_DIR", "/data/history"))
 DEFAULTS = {
     # Live v0.7: 8/stratum → 64 episodes. Spec timeout is 1800 s; we stay ≪ that.
@@ -1356,6 +1358,7 @@ class NistLiteReferee(Referee):
             },
             "details": {
                 "format": RECORD_FORMAT,
+                "spec_version": SPEC_VERSION,
                 "nist_profile": _PROFILE_NAME,
                 "assembly": ASSEMBLY_LABEL,
                 "round_condition_ranges": round_ranges,
@@ -1425,6 +1428,7 @@ class NistLiteReferee(Referee):
                         {
                             "format": RECORD_FORMAT,
                             "kind": "round",
+                            "spec_version": SPEC_VERSION,
                             "nist_profile": _PROFILE_NAME,
                             "assembly": ASSEMBLY_LABEL,
                             "round_condition_ranges": round_ranges,

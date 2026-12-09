@@ -5,7 +5,7 @@ on a full NIST Assembly Task Board #1–style peg board in simulation. Credit is
 partial credit per peg (not binary all-or-nothing), so ranking stays open under the
 platform’s 1% takeover rule. Submit the policy as an ONNX file.
 
-> **DRAFT — breaking, not released:** version **v0.9.0** ("Assembly V", profile `v09`) broadens
+> Version **v0.9.0** ("Assembly V", profile `v09`) broadens
 > physical/sensor randomization and varies geometry, start layouts, board pose, and graph mixtures
 > across episodes. The interface remains **`[B, 320]` → `[B, 5]`**, stateless, with the exact v0.8
 > layout and full-precision action echo. Scoring, physical tolerances and timeouts are
@@ -13,7 +13,7 @@ platform’s 1% takeover rule. Submit the policy as an ONNX file.
 > ceiling with a documented fixed-per-episode horizon based on the blueprint and tier.
 > Scores are not comparable with v0.8.x or earlier.
 >
-> The released image digests remain v0.8.7 placeholders; this draft does not publish images.
+> The image digests remain pinned to v0.8.7 until the approved release run repins them.
 > Any switch requires **at least 24 hours' notice to Macrocosmos on issue #45**. See
 > [docs/v0.9/DESIGN.md](docs/v0.9/DESIGN.md) for the design and validation status. Historical
 > Assembly IV documentation remains in [docs/v0.8/DESIGN.md](docs/v0.8/DESIGN.md).
@@ -45,7 +45,7 @@ and there is no fixed board layout or shape list to hard-code against. Wrist
 force/torque is provided so contact-driven search can adapt. Some cross-section
 families are held out of live rounds. See [CALIBRATION.md](CALIBRATION.md).
 
-## The task (draft v0.9.0 Assembly V)
+## The task (v0.9.0 Assembly V)
 
 - **Blueprint:** random dependency graph of inserts, collars, twists, screws, stacks, keys and
   reworks (up to 20 steps). Waves, mid-episode physics events, and dynamics stretch
@@ -121,7 +121,7 @@ One ONNX file (opset 13–21, standard operators only, a single self-contained f
 | output | `[B, 5]` float32 in [−1, 1] | `dx, dy, dz` (±4 mm/step), `dyaw` (±0.08 rad/step), gripper (+1 open, −1 close) |
 
 The player requires a dynamic batch dimension and a 320-wide input; legacy 288/184-wide policies
-are not compatible with the draft v0.9 interface.
+are not compatible with the v0.9 interface.
 
 ### Observation layout (`OBS_DIM = 288`)
 

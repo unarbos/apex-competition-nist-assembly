@@ -36,6 +36,15 @@ def v09_profile():
         yield
 
 
+def test_referee_default_is_v09_and_older_profiles_remain_selectable():
+    source = (ROOT / "referee/referee.py").read_text()
+    assert 'os.environ.setdefault("NIST_PROFILE", "v09")' in source
+    from nist_sim.profile import get
+    assert get("v09").name == "v09"
+    assert get("v08").name == "v08"
+    assert get("v07").name == "v07"
+
+
 def test_public_ranges_are_strictly_wider_than_v08():
     from nist_sim.compound_v08 import DYN_DELAY_EXTRA
     from nist_sim.profile import get

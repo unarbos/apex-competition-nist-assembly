@@ -1,12 +1,9 @@
 """Task profile switch (``NIST_PROFILE``).
 
-The breaking v0.9 draft is selectable with ``NIST_PROFILE=v09`` (Assembly V).
-The unreleased draft retains the released ``v08`` image/default while calibration is
-in progress, so the existing workflow need not change. Activation must select v09
-in the reviewed release configuration. ``v08`` /
-``v07`` / ``v06`` remain selectable for A/B and regression. ``v05`` is the library default when nothing sets the env and
-reproduces the v0.5.x single-stage task bit for bit. Code reads the active profile through
-:data:`ACTIVE`.
+The v0.9 release image selects ``NIST_PROFILE=v09`` (Assembly V) by default.
+``v08`` / ``v07`` / ``v06`` remain selectable for A/B and regression. ``v05`` is
+the library default when nothing sets the env and reproduces the v0.5.x single-stage
+task bit for bit. Code reads the active profile through :data:`ACTIVE`.
 
 Wired fields: ``physics_dt``, ``action_quant``, and (as of v0.7.1) ``clearance`` via
 ``conditions.active_ranges()``. ``n_slots``, ``k_values``, ``collars``, ``depth_patch`` remain
