@@ -24,20 +24,20 @@ jobs:
         run: pip install -r referee/requirements.txt -r player/requirements.txt pytest
       - name: Build reference and test-set policies
         run: python tools/make_policies.py
-      - name: Assert Dockerfile text bakes v08
+      - name: Assert Dockerfile text bakes v09
         # Text check only; the referee-image job builds the image and asserts the runtime default.
         run: |
-          grep -E 'ENV .+NIST_PROFILE=v08' referee/Dockerfile
-          ! grep -E 'NIST_PROFILE=v07$' referee/Dockerfile
+          grep -E 'ENV .+NIST_PROFILE=v09' referee/Dockerfile
+          ! grep -E 'NIST_PROFILE=v08$' referee/Dockerfile
       - name: pytest
         env:
           # Live task profile for in-process tests. Image default is asserted in referee-image job
           # without this env. Tests that exercise v0.5 / v0.6 / v0.7 behaviour select those
           # profiles explicitly.
-          NIST_PROFILE: v08
+          NIST_PROFILE: v09
         run: pytest -q tests/
 
-  # Build the real referee image and fail if the baked default is not Assembly IV / v08.
+  # Build the real referee image and fail if the baked default is not Assembly V / v09.
   # Intentionally does NOT set NIST_PROFILE in the container.
   referee-image:
     runs-on: ubuntu-latest
@@ -46,17 +46,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build referee image
         run: docker build -f referee/Dockerfile -t nist-assembly-referee:ci .
-      - name: Assert image default profile is v08 (no env override)
+      - name: Assert image default profile is v09 (no env override)
         run: |
           set -euo pipefail
           # ENV baked into the image
           docker image inspect nist-assembly-referee:ci \
-            --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^NIST_PROFILE=v08$'
+            --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^NIST_PROFILE=v09$'
           # Runtime: unset any host NIST_PROFILE and import referee the way CMD does.
           out=$(docker run --rm --entrypoint python nist-assembly-referee:ci -c \
-            'import os; os.environ.pop("NIST_PROFILE", None); import referee; print(referee._PROFILE_NAME, referee.ASSEMBLY_IV)')
+            'import os; os.environ.pop("NIST_PROFILE", None); import referee; print(referee._PROFILE_NAME, referee.ASSEMBLY_V)')
           echo "runtime: $out"
-          echo "$out" | grep -E '^v08 True$'
+          echo "$out" | grep -E '^v09 True$'
       - name: Install host player and policy-build dependencies
         run: pip install -r referee/requirements.txt -r player/requirements.txt
       - name: Build reference ONNX policy
