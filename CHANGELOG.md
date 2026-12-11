@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.0 — 2026-12-09
+
+- Add Assembly V (`v09`) with broader physical and sensor randomization,
+  procedural geometry/start/layout variation, and additional mid-episode
+  actuator, damping, backlash, and sensor-response changes.
+- Derive wider private live regions and reserved regions from the existing
+  referee build secret; held-out geometry families remain absent from public
+  development draws. Bound secret-derived ranges, sampled values, and event-time
+  backlash/drift multipliers to explicit physical domains.
+- Preserve the `[B,320]` to `[B,5]` stateless ONNX contract, exact observation
+  layout, full-precision action echo, v0.8 scoring/completion predicates and
+  referee/player timeouts. Retain the public per-kind budget, slack and
+  lying/rework/wave allowances while removing the v0.8 920-action ceiling;
+  each v0.9 horizon is fixed at reset from public blueprint/tier structure.
+- Make Assembly V (`v09`) the referee image/default profile. Assembly IV (`v08`),
+  Assembly III (`v07`), and Assembly II (`v06`) remain selectable for A/B.
+- Breaking task distribution and horizon change: a new submission is recommended.
+  The stateless ONNX contract remains `[B,320]` to `[B,5]`, opset 17, with the
+  full-precision action echo.
+- Five earlier-policy aggregate rescored mean/max: v0.8.7 0.115600/0.120478;
+  v0.9 0.085409/0.099202. These are measured scores, not claims about training.
+- Image pins remain at v0.8.7 until repinned by the approved release run. Any
+  switch requires at least 24 hours' notice to Macrocosmos on issue #45.
+
 ## 0.8.7 — 2026-11-30
 
 - Restore the v0.8.5 full-precision `last_action` observation echo. Observations

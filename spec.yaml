@@ -1,6 +1,6 @@
 schema: apex.competition.v1
 id: nist_lite_assembly
-version: 0.8.7
+version: 0.9.0
 display_name: "NIST-Lite Robot Assembly (RL)"
 kind: solo
 process_type: cpu
@@ -11,7 +11,7 @@ resources:
   mem_limit: 2Gi
   gpu_count: 0
 
-# PLAYER image: digests pinned from release.yml run 46750062177 (tag v0.8.7).
+# Digest pinned from release.yml run 46750062177 (tag v0.8.7); repin during release.
 image:
   ref: ghcr.io/unarbos/apex-competition-nist-assembly-player
   digest: sha256:957be9c5d1c83ddb03ea9de736040aea3e258c4cca61b5c25ad0985da2ae2417
@@ -54,7 +54,7 @@ referee:
   protocol: gym_v1
   image:
     # Private package; built with reserved.json from the NIST_HELDOUT_SEED build secret.
-    # Digest pinned from release.yml run 46750062177 (tag v0.8.7).
+    # Digest pinned from release.yml run 46750062177 (tag v0.8.7); repin during release.
     ref: ghcr.io/unarbos/apex-competition-nist-assembly-referee
     digest: sha256:1718a7dac46d6b392e5e9a14e19d98d3f4b23709e3397eb4f523c571bb2d4586
   timeout_s: 1800

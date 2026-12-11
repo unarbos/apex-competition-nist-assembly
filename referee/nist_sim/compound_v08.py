@@ -360,7 +360,17 @@ def make_compound_v08(rng: np.random.Generator, cond: EpisodeConditions, tier: s
     _harden_starts_v08(cond)
     _stretch_dynamics_v08(rng, cond)
     _extend_pegs(rng, cond, cfg["extra_pegs"])
+    # Preserve the original v0.8 RNG stream: this second hardening pass only
+    # transforms condition fields and consumes no random numbers.
     _harden_starts_v08(cond)  # extra pegs must obey the same no-free-start rule
+    return _make_compound_graph_v08(rng, cond, tier)
+
+
+def _make_compound_graph_v08(
+    rng: np.random.Generator, cond: EpisodeConditions, tier: str
+) -> CompoundSpec:
+    """Build a graph after the caller has finalized condition geometry/dynamics."""
+    cfg = TIER_CFG_V08[tier]
     K = cond.n_pegs
     W = int(rng.integers(cfg["waves"][0], cfg["waves"][1] + 1))
     W = max(1, min(W, K))

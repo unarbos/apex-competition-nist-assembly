@@ -7,6 +7,7 @@ records match; faults leave a result.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,7 @@ def run(policy: str, out: Path, seed: int = 3, override: str = SMALL) -> dict:
             override,
         ],
         check=True,
+        env={**os.environ, "NIST_PROFILE": "v09"},
     )
     return json.loads((out / "result.json").read_text())
 
@@ -116,12 +118,13 @@ def test_result_metadata_matches_platform_envelope(tmp_path):
     result = run("baselines/baseline.onnx", tmp_path)
     md = result["metadata"]
     assert set(md) == {"schema_version", "summary", "units", "metrics", "capabilities", "details"}
-    assert md["details"]["nist_profile"] == "v08"
-    assert md["details"]["assembly"] == "IV"
+    assert md["details"]["spec_version"] == "0.9.0"
+    assert md["details"]["nist_profile"] == "v09"
+    assert md["details"]["assembly"] == "V"
     assert all("nist_profile" not in u for u in md["units"])
     records = [json.loads(x) for x in (tmp_path / "history/episodes.jsonl").read_text().splitlines()]
-    assert records[0]["assembly"] == "IV"
-    assert all(row["nist_profile"] == "v08" for row in records[1:])
+    assert records[0]["assembly"] == "V"
+    assert all(row["nist_profile"] == "v09" for row in records[1:])
     blob = json.dumps({"metadata": md, "records": records})
     forbidden = (
         "key_yaw", "key_tol", "seed_sequence", "build_salt", "reserved", "salt",

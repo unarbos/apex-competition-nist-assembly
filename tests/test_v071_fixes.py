@@ -36,11 +36,11 @@ def _ep(seed: int, i: int, per: int = 8) -> AssemblyIIIEpisode:
 
 
 def test_dockerfile_bakes_declared_profile():
-    """The live image must bake v08, independent of a test's selected profile."""
+    """The v0.9 image must bake v09, independent of a test's selected profile."""
     text = (ROOT / "referee" / "Dockerfile").read_text()
     m = re.search(r"ENV\s+[^\n]*NIST_PROFILE=(\w+)", text)
     assert m is not None, "Dockerfile must set NIST_PROFILE"
-    assert m.group(1) == "v08"
+    assert m.group(1) == "v09"
     for older in ("v05", "v06", "v07"):
         assert f"NIST_PROFILE={older}" not in text
 

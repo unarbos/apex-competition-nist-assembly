@@ -1,16 +1,17 @@
-"""nist_lite REFEREE: compound multi-step assembly simulation and scoring (v0.8 Assembly IV).
+"""nist_lite REFEREE: compound multi-step assembly simulation and scoring (v0.9 Assembly V).
 
 Solo competition (NUM_PLAYERS=1). Every episode of the round is derived from the
 platform SEED plus a private build salt (release builds only). Episodes are stepped in lockstep at 25 Hz; at each control step the
 player gets one batched observation for the episodes still running and returns one
 action per episode.
 
-raw_score = mean of per-episode scores (fixed denominator). Live default is Assembly IV
-(``NIST_PROFILE=v08`` → nist_sim.compound_v08: long procedural blueprints, equal-weight
-end-state + perturbation scoring, no answer-leaking key cues). ``NIST_PROFILE=v07`` /
-``v06`` remain selectable for A/B. A fault (NaN / wrong shape / late) ends that episode;
-credit requires physically verified end states. Observation is 320-d (288-d Assembly III
-layout + 32-d blueprint encoding). Records use ``nist_lite_record/4``.
+raw_score = mean of per-episode scores (fixed denominator). The default is Assembly V
+(``NIST_PROFILE=v09`` → nist_sim.compound_v09: broader cross-episode generalization,
+a public per-kind horizon, equal-weight end-state + perturbation scoring).
+``NIST_PROFILE=v08`` / ``v07`` / ``v06`` remain selectable for A/B. A fault
+(NaN / wrong shape / late) ends that episode; credit requires physically verified
+end states. Observation is 320-d (288-d Assembly III layout + 32-d blueprint encoding).
+Records use ``nist_lite_record/4``.
 
 Cost is bounded by sim horizon only (no wall-clock round/episode caps). Same policy +
 same seed must score the same on any machine load.
@@ -101,8 +102,8 @@ def _frame_limits(conds, slices, stride: int, records_enabled: bool):
         limits.append(max(1048576, 2 * (row_limit + trajectory_limit) + 65536))
     return limits
 
-# NIST_PROFILE=v07 / v06 still select prior compound tasks for A/B and regression.
-os.environ.setdefault("NIST_PROFILE", "v08")
+# NIST_PROFILE=v08 / v07 / v06 still select prior compound tasks for A/B and regression.
+os.environ.setdefault("NIST_PROFILE", "v09")
 
 from gym_v1.client import PlayerClient, PlayerError
 from gym_v1.referee import GameResult, Referee, RefereeContext
@@ -135,16 +136,23 @@ from nist_sim.compound_v08 import (
     step_results_v08,
 )
 from nist_sim.conditions import episode_seed_sequence, sample_episodes
+from nist_sim.compound_v09 import (
+    AssemblyVEpisode,
+    compound_record_events_v09,
+    compound_record_task_v09,
+    sample_compound_v09,
+)
 from nist_sim.env import ACT_DIM, CONTROL_HZ, OBS_DIM, Episode
 from nist_sim.scoring import episode_score
 
 # Read the env (not profile.ACTIVE): ACTIVE is fixed at first import of nist_sim.profile and
 # stays stale across NIST_PROFILE changes / importlib.reload in tests.
-_PROFILE_NAME = (os.environ.get("NIST_PROFILE") or "v08").strip().lower()
-COMPOUND = _PROFILE_NAME in ("v06", "v07", "v08")
-ASSEMBLY_IV = _PROFILE_NAME == "v08"
+_PROFILE_NAME = (os.environ.get("NIST_PROFILE") or "v09").strip().lower()
+COMPOUND = _PROFILE_NAME in ("v06", "v07", "v08", "v09")
+ASSEMBLY_V = _PROFILE_NAME == "v09"
+ASSEMBLY_IV = _PROFILE_NAME in ("v08", "v09")
 ASSEMBLY_III = _PROFILE_NAME == "v07"
-ASSEMBLY_LABEL = "IV" if ASSEMBLY_IV else ("III" if ASSEMBLY_III else ("II" if COMPOUND else "I"))
+ASSEMBLY_LABEL = "V" if ASSEMBLY_V else ("IV" if ASSEMBLY_IV else ("III" if ASSEMBLY_III else ("II" if COMPOUND else "I")))
 if ASSEMBLY_IV:
     OBS_W = OBS_DIM_V08
     compound_score = compound_score_v08
@@ -160,6 +168,7 @@ else:
 # /4 = compound records with collars + full task + step_results (v0.6.1+).
 # /2 = v0.5 single-stage records. (/3 was the brief v0.6.0 layout; superseded.)
 RECORD_FORMAT = "nist_lite_record/4" if COMPOUND else "nist_lite_record/2"
+SPEC_VERSION = "0.9.0" if ASSEMBLY_V else "legacy"
 HISTORY_DIR = Path(os.environ.get("NIST_HISTORY_DIR", "/data/history"))
 DEFAULTS = {
     # Live v0.7: 8/stratum → 64 episodes. Spec timeout is 1800 s; we stay ≪ that.
@@ -176,6 +185,8 @@ DEFAULTS = {
 
 
 def _sample(seed: int, per_stratum: int, split: str):
+    if ASSEMBLY_V:
+        return sample_compound_v09(seed, per_stratum, split)
     if ASSEMBLY_IV:
         return sample_compound_v08(seed, per_stratum, split)
     if ASSEMBLY_III:
@@ -186,6 +197,8 @@ def _sample(seed: int, per_stratum: int, split: str):
 
 
 def _make_episode(cond, rng):
+    if ASSEMBLY_V:
+        return AssemblyVEpisode(cond, rng)
     if ASSEMBLY_IV:
         return AssemblyIVEpisode(cond, rng)
     if ASSEMBLY_III:
@@ -232,7 +245,7 @@ def _failed_episode_row(cond, episode: int, terminal_reason: str) -> dict:
     }
     if COMPOUND:
         row.update({
-            "task": compound_record_task_v08(cond.compound) if ASSEMBLY_IV else cond.compound.record_task(),
+            "task": compound_record_task_v09(cond.compound) if ASSEMBLY_V else compound_record_task_v08(cond.compound) if ASSEMBLY_IV else cond.compound.record_task(),
             "tier": cond.compound.tier,
             "steps_done": 0,
             "steps_in_order": 0,
@@ -644,7 +657,7 @@ def _worker(conn, seed: int, per_stratum: int, indices: list[int], stride: int, 
                         row["n_steps"] = cinfo["n_steps"]
                         row["credit_by_kind"] = cinfo["per_kind"]
                         row["step_results"] = step_results_v08(e) if ASSEMBLY_IV else step_results(e)
-                        row["events"] = compound_record_events_v08(e.events_fired) if ASSEMBLY_IV else record_events(e)
+                        row["events"] = compound_record_events_v09(e.events_fired) if ASSEMBLY_V else compound_record_events_v08(e.events_fired) if ASSEMBLY_IV else record_events(e)
                         row["events_fired"] = cinfo["events"]
                         row["parts_lost"] = int(e.parts_lost)
                         row["nist_profile"] = _PROFILE_NAME
@@ -723,11 +736,15 @@ class NistLiteReferee(Referee):
                             daemon=True,
                         )
                         p.start()
-                    finally:
-                        # Only the child may retain these endpoints. A retained
-                        # readiness writer would itself hide an early worker death.
-                        child_conn.close()
+                        # The child owns its writer immediately after fork. Close
+                        # ours before waiting so an unscheduled child's early exit
+                        # still produces EOF rather than depending on a later child
+                        # running first and indirectly closing this descriptor.
                         ready_writer.close()
+                    finally:
+                        # Only the child may retain its command endpoint. A retained
+                        # parent copy would hide an early worker death on this pipe.
+                        child_conn.close()
                     try:
                         # A one-way pipe cannot poll forever after its only writer
                         # exits. Do not impose a deadline on healthy setup.
@@ -737,6 +754,10 @@ class NistLiteReferee(Referee):
                     finally:
                         ready_reader.close()
                     if ready != b"\0":
+                        # EOF can precede the child's actual exit by a few
+                        # instructions. Reap it briefly before terminating so
+                        # an already-exiting worker retains its own exit status.
+                        p.join(timeout=1.0)
                         raise RuntimeError("referee worker exited before readiness")
                     worker_info.append({"conn": parent_conn, "proc": p, "indices": sl})
                     p = None
@@ -772,6 +793,7 @@ class NistLiteReferee(Referee):
                 info["recv_expected"] = None
                 info["max_frame"] = frame_limits[w]
                 info["recv_stalled_since"] = None
+                info["retry_checked_at"] = None
                 info["request_failed"] = False
                 info["request_failed_at"] = None
                 info["send_buffer"] = bytearray()
@@ -973,6 +995,19 @@ class NistLiteReferee(Referee):
                                     if refreshed:
                                         # New bytes extend a still-incomplete frame's
                                         # deadline; transport progress is not failure.
+                                        info["retry_checked_at"] = None
+                                        continue
+                                if part is _FRAME_INCOMPLETE:
+                                    # A retry may have consumed new bytes and cleared
+                                    # the old deadline. Its fresh deadline must win;
+                                    # only an unchanged EAGAIN deadline receives one
+                                    # bounded grace interval per actual stall.
+                                    if info["recv_stalled_since"] != before_stalled_since:
+                                        info["retry_checked_at"] = None
+                                        continue
+                                    checked_at = info["retry_checked_at"]
+                                    if checked_at is None:
+                                        info["retry_checked_at"] = now
                                         continue
                                 if part is not _FRAME_INCOMPLETE:
                                     if part is not None:
@@ -1323,6 +1358,7 @@ class NistLiteReferee(Referee):
             },
             "details": {
                 "format": RECORD_FORMAT,
+                "spec_version": SPEC_VERSION,
                 "nist_profile": _PROFILE_NAME,
                 "assembly": ASSEMBLY_LABEL,
                 "round_condition_ranges": round_ranges,
@@ -1336,7 +1372,9 @@ class NistLiteReferee(Referee):
             },
         }
         # Always print the active profile so image/preview logs prove the bake.
-        if ASSEMBLY_IV:
+        if ASSEMBLY_V:
+            _asm = "V"
+        elif ASSEMBLY_IV:
             _asm = "IV"
         elif ASSEMBLY_III:
             _asm = "III"
@@ -1390,6 +1428,7 @@ class NistLiteReferee(Referee):
                         {
                             "format": RECORD_FORMAT,
                             "kind": "round",
+                            "spec_version": SPEC_VERSION,
                             "nist_profile": _PROFILE_NAME,
                             "assembly": ASSEMBLY_LABEL,
                             "round_condition_ranges": round_ranges,
