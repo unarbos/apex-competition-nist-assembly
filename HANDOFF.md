@@ -17,10 +17,10 @@ than v0.6 (c4 near-impossible) without blowing the eval budget.
 ## 2. Deliverables
 | Item | Where | Done |
 |---|---|---|
-| Competition repo (public) + release tag | `https://github.com/unarbos/apex-competition-nist-assembly` @ `v0.8.7` | ☑ |
-| `spec.yaml` version `0.8.7`; digests pinned from release v0.8.7 | `spec.yaml` | ☑ |
-| Player image | `ghcr.io/unarbos/apex-competition-nist-assembly-player@sha256:957be9c5d1c83ddb03ea9de736040aea3e258c4cca61b5c25ad0985da2ae2417` | ☑ |
-| Referee image (**private package**) | `ghcr.io/unarbos/apex-competition-nist-assembly-referee@sha256:1718a7dac46d6b392e5e9a14e19d98d3f4b23709e3397eb4f523c571bb2d4586` | ☑ |
+| Competition repo (public) + release tag | `https://github.com/unarbos/apex-competition-nist-assembly` @ `v0.9.0` | ☑ |
+| `spec.yaml` version `0.9.0`; digests pinned from release v0.9.0 | `spec.yaml` | ☑ |
+| Player image | `ghcr.io/unarbos/apex-competition-nist-assembly-player@sha256:badaf8afae5a8da0848be0d152499498ab493db872ee2190a0fbbb22865c2fc5` | ☑ |
+| Referee image (**private package**) | `ghcr.io/unarbos/apex-competition-nist-assembly-referee@sha256:7a418a72addac1398a87859a8618c75444797e6d31db6ddbd9b3aa3f81f933e3` | ☑ |
 | Held-out `reserved.json` from build secret | referee Dockerfile `reserve.py` | ☑ mechanism |
 | Reference baseline ONNX | `baselines/baseline.onnx` | ☑ |
 | Junk test-set policies | `test_policies/` | ☑ |
