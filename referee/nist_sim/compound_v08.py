@@ -1211,6 +1211,12 @@ def step_credit_v08(
     return 0.0
 
 
+def _time_horizon_v08(ep: AssemblyIVEpisode | AssemblyIIIEpisode | CompoundEpisode) -> int:
+    """Assembly V caps both its horizon and time-bonus normalization at 920."""
+    from . import profile as _profile
+    return min(MAX_HORIZON_V08, ep.c.max_steps) if _profile.get().name == "v09" else ep.c.max_steps
+
+
 def _partial_credit_v08(ep: AssemblyIVEpisode | CompoundEpisode, k: int) -> float:
     if not isinstance(ep, AssemblyIVEpisode) or not ep._action_earned_v08:
         return 0.0
@@ -1234,7 +1240,7 @@ def step_results_v08(ep: AssemblyIVEpisode | CompoundEpisode) -> list[dict]:
         phys_done = bool(ep.step_done[k] and stability[k])
         cr = (
             step_credit_v08(
-                True, bool(ep.step_in_order[k]), ep.step_done_at[k], ep.c.max_steps,
+                True, bool(ep.step_in_order[k]), ep.step_done_at[k], _time_horizon_v08(ep),
                 precision=float(precision[k]), stable=True,
             )
             if phys_done else _partial_credit_v08(ep, k)
@@ -1324,7 +1330,7 @@ def compound_score_v08(ep: AssemblyIVEpisode | AssemblyIIIEpisode | CompoundEpis
             time_term = 0.0
             at = ep.step_done_at[k]
             if at is not None and int(at) >= 0:
-                time_term = max(0.0, 1.0 - float(at) / max(1, ep.c.max_steps))
+                time_term = max(0.0, 1.0 - float(at) / max(1, _time_horizon_v08(ep)))
             base = DONE_BASE_V08 + DONE_TIME_V08 * time_term
             if ep.step_in_order[k]:
                 cr = base * (0.70 + 0.30 * prec)

@@ -2,10 +2,10 @@
 
 ## Status and rollout
 
-This is a **breaking difficulty change** prepared for the v0.9.0 release. The
+This is a **breaking difficulty change** introduced in v0.9.0 and fixed in v0.9.1. The
 activated referee image defaults to `NIST_PROFILE=v09`; `v08`, `v07`, and `v06`
 remain selectable for A/B and regression. The owner retains merge, tagging,
-release-image publication, and digest repinning. The v0.8.7 image digest pins
+release-image publication, and digest repinning. The v0.9.0 image digest pins
 remain until that approved release run. Any switch requires at least 24 hours'
 notice to Macrocosmos on issue #45.
 
@@ -23,8 +23,8 @@ was trained.
 
 ## Unchanged contract and safeguards
 
-- Miner ONNX remains stateless `[B, 320] -> [B, 5]`, opset 17. The player retains
-  its existing standard-operator and size validation.
+- Miner ONNX remains stateless `[B, 320] -> [B, 5]`; accepted opsets remain 13–21.
+  Opset 17 is not a requirement. The player retains its existing validation.
 - The 320-float observation layout is byte-for-byte the v0.8 layout. In particular,
   `last_action` is the clipped previous five-vector at full float32 precision.
   No action echo is quantized, dropped, remapped or repurposed.
@@ -37,9 +37,8 @@ was trained.
 - Completed-step scoring, physical tolerances, milestone weights, partial-credit
   caps, equal step weighting, final perturbation settling and lost-part rules
   remain unchanged. Difficulty is increased through the distribution, never by
-  weakening success checks or increasing partial credit. The v0.9 horizon retains
-  the public per-kind budget but removes the v0.8 920-action ceiling; see the
-  fixed-per-episode formula below.
+  weakening success checks or increasing partial credit. v0.9.1 retains the public
+  per-kind budget and restores the v0.8 920-action ceiling; see the formula below.
 - Per-episode seeds and deterministic repeats remain. Referee/player timeouts and
   the two-CPU resource limit remain unchanged.
 
@@ -107,16 +106,16 @@ For each v0.9 episode, sum the existing public `STEP_BUDGET_V08` entry for every
 blueprint step. Add the existing `LYING_EXTRA` for each lying insert/rework and
 `REWORK_EXTRA` for each rework step. Multiply that sum by the existing public
 tier slack, truncate to an integer, and add `WAVE_EXTRA × (n_waves - 1)`. The
-horizon is `max(400, result)`; unlike v0.8, it has no 920-action ceiling.
+horizon is `min(920, max(400, result))`; v0.9.1 restores the 920-action ceiling.
 
 This is the smallest structural correction that retains the already-public
 per-kind budget. The horizon is fixed at reset and depends only on the public
 task/tier structure and publicly visible start flags. It does not depend on
 secret-derived dynamics, geometry, observations, actions or score. Completion
 predicates, physical tolerances, milestone caps and the scoring formula are not
-changed. In particular, the unchanged done-time term uses `done_at / max_steps`,
-so a longer horizon does not increase the reward for completing the same step at
-the same action index. A bounded horizon remains mandatory; zero and random
+changed. In particular, v0.9.1 normalizes the done-time term by
+`min(920, max_steps)`, so a longer horizon does not increase the reward for
+completing the same step at the same action index. A bounded horizon remains mandatory; zero and random
 policies still receive no completion credit, and idle actions cannot create new
 milestones after the unchanged attempt/scoring gates have closed.
 

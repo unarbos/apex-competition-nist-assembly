@@ -44,7 +44,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Build referee image
+      - name: Build referee image with a dummy secret
+        run: |
+          set -euo pipefail
+          secret_file=$(mktemp)
+          trap 'rm -f "$secret_file"' EXIT
+          printf '%s' 'ci-public-dummy-secret' > "$secret_file"
+          docker build --no-cache --secret id=heldout_seed,src="$secret_file" \
+            -f referee/Dockerfile -t nist-assembly-referee:dummy .
+          out=$(docker run --rm --entrypoint python nist-assembly-referee:dummy -c \
+            'import json; from pathlib import Path; r=json.loads(Path("/app/nist_sim/reserved.json").read_text()); print(r["version"], r["profile"])')
+          echo "reserved metadata: $out"
+          echo "$out" | grep -E '^3 v09$'
+          docker image rm nist-assembly-referee:dummy >/dev/null
+      - name: Build referee image without a secret
         run: docker build -f referee/Dockerfile -t nist-assembly-referee:ci .
       - name: Assert image default profile is v09 (no env override)
         run: |

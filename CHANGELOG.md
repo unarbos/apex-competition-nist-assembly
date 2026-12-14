@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.1 — 2026-12-14
+
+- Restore the deterministic 920-action ceiling to the Assembly V per-kind horizon;
+  no wall-clock-dependent episode or scoring cut is introduced.
+- Normalize the Assembly V done-time bonus with the same capped horizon, and leave
+  legacy profile scoring unchanged.
+- Set `NIST_PROFILE=v09` before reserved-range generation in the referee image.
+  CI now builds with a public dummy secret and asserts only version 3/profile v09
+  metadata, then builds the normal image without that secret.
+- Rebuild reset retries from their saved original base layout. Constructor and
+  layout-exhaustion failures produce deterministic zero-scored `reset_failure` rows.
+- Apply actuator-response filtering to physics and use a per-episode seeded stream
+  for delayed-sensor snapshots rather than resetting the noise RNG every step.
+- Preserve `[B,320]` to `[B,5]`, `nist_lite_record/4`, the response envelope, and
+  accepted ONNX opsets 13–21. Opset 17 is not a requirement.
+
 ## 0.9.0 — 2026-12-09
 
 - Add Assembly V (`v09`) with broader physical and sensor randomization,
@@ -17,11 +33,11 @@
 - Make Assembly V (`v09`) the referee image/default profile. Assembly IV (`v08`),
   Assembly III (`v07`), and Assembly II (`v06`) remain selectable for A/B.
 - Breaking task distribution and horizon change: a new submission is recommended.
-  The stateless ONNX contract remains `[B,320]` to `[B,5]`, opset 17, with the
-  full-precision action echo.
+  The stateless ONNX contract remains `[B,320]` to `[B,5]`, with the accepted
+  opset 13–21 range and full-precision action echo unchanged.
 - Five earlier-policy aggregate rescored mean/max: v0.8.7 0.115600/0.120478;
   v0.9 0.085409/0.099202. These are measured scores, not claims about training.
-- Image pins remain at v0.8.7 until repinned by the approved release run. Any
+- Image pins remain at v0.9.0 until repinned by the approved release run. Any
   switch requires at least 24 hours' notice to Macrocosmos on issue #45.
 
 ## 0.8.7 — 2026-11-30

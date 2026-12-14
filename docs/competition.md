@@ -121,7 +121,7 @@ Each live evaluation runs **64 episodes**: 8 strata (number of pegs K ∈ {3, 4,
 | Estimate glitches | bursts of 8 – 30 steps with 4× noise and a 2 – 6 mm transient offset per object; up to 2% chance per step on the hard tier. Bursts cover about 25% of control steps on the live mix (easy 16%, medium 25%, hard 29%) |
 | Other | bias drift (0.01 – 0.06 mm per step random walk), Cartesian backlash, a rare one-step action delay, and on some episodes one mid-episode disturbance (a peg shove, a gripper slip, or a hand shift) |
 | Control / physics | 25 Hz control, 500 Hz physics (20 substeps per action). **Fixed.** |
-| Horizon | sum of step budgets (insert 260, +140 if the peg starts lying, collar 200, twist 130) × tier slack (1.2 / 1.0 / 0.85 / 0.70) + 40 per extra wave; mean about 1,800 steps (72 s) |
+| Horizon | Assembly V: sum of public per-kind step budgets, +140 if an insert/rework peg starts lying, +30 per rework, × tier slack (1.2 / 1.0 / 0.85 / 0.70), +40 per extra wave, clamped to at least 400 and at most 920 steps |
 
 * **The difficulty does not drift between rounds.** Strata, tier mix and ranges are fixed; only the draw inside them changes.
 * Within a round, **every submission faces the same episodes**, and the incumbent is re-scored on them.

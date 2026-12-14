@@ -166,7 +166,11 @@ def test_referee_worker_writes_record_four_fields():
 
     seed, per, idx = 2, 1, 0
     ctx_conn, worker_conn = mp.Pipe()
-    proc = mp.Process(target=ref._worker, args=(worker_conn, seed, per, [idx], 1, "live"))
+    # Match the referee's explicit fork context: fork-server would retain the
+    # suite's initially selected profile rather than this test's reloaded v06.
+    proc = mp.get_context("fork").Process(
+        target=ref._worker, args=(worker_conn, seed, per, [idx], 1, "live")
+    )
     proc.start()
     try:
         # Startup publishes contained reset failures before the first observation.

@@ -122,9 +122,9 @@ def test_all_seed7_resets_and_action_echo():
         assert "act_lag" not in public and "damping_scale" not in public and "sensor_latency" not in public
 
 
-def test_horizon_uses_public_per_kind_budget_without_legacy_ceiling():
+def test_horizon_uses_public_per_kind_budget_with_legacy_ceiling():
     _, conds = sample_compound_v09(7, 8, "public")
-    assert any(c.max_steps > 920 for c in conds)
+    assert all(c.max_steps == 920 for c in conds)
     for cond in conds:
         spec = cond.compound
         budget = 0
@@ -134,8 +134,8 @@ def test_horizon_uses_public_per_kind_budget_without_legacy_ceiling():
                 budget += LYING_EXTRA
             if step.kind == "rework":
                 budget += REWORK_EXTRA
-        expected = max(400, int(TIER_CFG_V08[spec.tier]["slack"] * budget)
-                       + WAVE_EXTRA * max(0, spec.n_waves - 1))
+        expected = min(920, max(400, int(TIER_CFG_V08[spec.tier]["slack"] * budget)
+                       + WAVE_EXTRA * max(0, spec.n_waves - 1)))
         assert cond.max_steps == horizon_v09(cond, spec) == expected
         ep = AssemblyVEpisode(cond, np.random.default_rng(8))
         assert ep.c.max_steps == expected
@@ -357,6 +357,132 @@ def test_layout_retries_restore_condition_and_respect_final_board_pose(monkeypat
         assert abs(x) + slot.outer_radius() <= 0.135
         assert abs(y) + slot.outer_radius() <= 0.135
     assert len(before["slots"]) == len(cond.slots)
+
+
+def test_time_bonus_uses_capped_horizon_and_leaves_legacy_score_unchanged():
+    from nist_sim.compound_v08 import _time_horizon_v08, step_credit_v08, step_results_v08
+    _, conds = sample_compound_v09(7, 1, "public")
+    cond = copy.deepcopy(conds[0])
+    cond.max_steps = 2400
+    ep = AssemblyVEpisode(cond, np.random.default_rng(8))
+    assert _time_horizon_v08(ep) == 920
+    assert step_credit_v08(True, True, 600, _time_horizon_v08(ep)) == pytest.approx(
+        0.8 + 0.2 * (1 - 600 / 920)
+    )
+    ep.step_done[0] = True
+    ep.step_done_at[0] = 600
+    ep.step_in_order[0] = True
+    ep.done = True
+    ep._finalized = True
+    assert step_results_v08(ep)[0]["credit"] == round(
+        0.8 + 0.2 * (1 - 600 / 920), 5
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NIST_PROFILE", "v08")
+        assert _time_horizon_v08(ep) == 2400
+        assert step_credit_v08(True, True, 600, ep.c.max_steps) == pytest.approx(0.95)
+
+
+def test_reset_retry_rebuilds_from_original_pegs_and_published_board(monkeypatch):
+    from nist_sim import compound_v09 as v09
+    from nist_sim.compound_v08 import AssemblyIVEpisode as BaseEpisode
+    _, conds = sample_compound_v09(7, 1, "public")
+    original = copy.deepcopy(conds[0])
+    original_base = getattr(original, "_v09_base", None)
+    assert original_base is not None
+    assert original_base.slot_bias_list == original.slot_bias_list[:len(original_base.slot_bias_list)]
+    assert original_base.act_lag == original.act_lag
+    calls = 0
+    base_episode = v09.AssemblyIVEpisode
+
+    original_regenerate = v09._regenerate_layout_v09
+    retry_bases = []
+
+    def capture_retry(rng, cond, tier, base=None):
+        if base is not None:
+            retry_bases.append(copy.deepcopy(base))
+        return original_regenerate(rng, cond, tier, base=base)
+
+    monkeypatch.setattr(v09, "_regenerate_layout_v09", capture_retry)
+
+    class FailFirstEpisode:
+        def __new__(cls, cond, rng):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise RuntimeError("intentional invalid spawn")
+            return base_episode(cond, rng)
+
+        @staticmethod
+        def observe(ep, rng):
+            return BaseEpisode.observe(ep, rng)
+
+    monkeypatch.setattr(v09, "AssemblyIVEpisode", FailFirstEpisode)
+    ep = v09.AssemblyVEpisode(copy.deepcopy(original), np.random.default_rng(8))
+    assert calls == 2
+    assert retry_bases
+    assert dataclasses.asdict(retry_bases[0]) == dataclasses.asdict(original_base)
+    assert len(ep.c.pegs) == len(original.pegs)
+    assert ep.c.n_pegs == original.n_pegs
+    assert ep.c.max_steps == original.max_steps
+    assert ep.cs.tier == original.compound.tier
+    assert len(ep.cs.steps) > 0
+    assert len(ep.cs.collars) >= 0
+    assert ep._sensor_history == []
+    public = ep.c.public()
+    original_public = original.public()
+    assert public["n_pegs"] == original_public["n_pegs"]
+    assert public["clutter_bucket"] == original_public["clutter_bucket"]
+    assert public["difficulty_tier"] == original_public["difficulty_tier"]
+    assert public["clearance_class"] == original_public["clearance_class"]
+
+
+def test_lag_filters_actual_control_and_preserves_disturbance_delta():
+    _, conds = sample_compound_v09(7, 1, "public")
+    cond = copy.deepcopy(conds[0])
+    cond.act_lag = 0.15
+    ep = AssemblyVEpisode(cond, np.random.default_rng(9))
+    before = ep.target.copy()
+    ep.c.disturbance = 1.0
+    ep.c.disturbance_target = "board"
+    ep.c.disturbance_step = 0
+    ep._apply_disturbance()
+    disturbed = ep.target.copy()
+    assert not np.array_equal(before, disturbed)
+    ep.c.disturbance = 0.0
+    ep.step(np.zeros(5))
+    np.testing.assert_allclose(ep._command_target, disturbed, atol=1e-12)
+    # Keep the filtered actuator target applied to physics.
+    expected = before + 0.15 * (disturbed - before)
+    np.testing.assert_allclose(ep.data.ctrl[:4], expected[:4], atol=1e-12)
+    ep._fire_event({"kind": "lag", "scale": 0.25})
+    assert ep._lag == 0.25
+
+
+def test_delayed_sensor_snapshots_use_episode_rng_stream():
+    _, conds = sample_compound_v09(7, 1, "public")
+    cond = copy.deepcopy(conds[0])
+    cond.sensor_latency = 2
+    ep = AssemblyVEpisode(cond, np.random.default_rng(8))
+    expected = np.random.default_rng(8)
+    expected_snapshot_rng = np.random.default_rng(
+        np.random.SeedSequence(
+            entropy=0x56303953, spawn_key=(int(expected.integers(0, 2**63)),)
+        )
+    )
+    # Construction consumes one snapshot to seed the latency queue.
+    v09_base_observe(ep, expected_snapshot_rng)
+    ep.step(np.zeros(5))
+    queued = ep._sensor_history[-1]
+    reference = v09_base_observe(ep, expected_snapshot_rng)
+    np.testing.assert_array_equal(queued, reference)
+    ep.step(np.zeros(5))
+    assert not np.array_equal(ep._sensor_history[-1], queued)
+
+
+def v09_base_observe(ep, rng):
+    from nist_sim.compound_v08 import AssemblyIVEpisode
+    return AssemblyIVEpisode.observe(ep, rng).astype(np.float64)
 
 
 def test_lag_preserves_inherited_disturbance_target_delta():

@@ -180,7 +180,7 @@ def _harden_starts_v09(cond: EpisodeConditions) -> None:
 
 
 def horizon_v09(cond: EpisodeConditions, spec) -> int:
-    """Keep the public per-kind budget, without the legacy 920-action ceiling.
+    """Bound the public per-kind budget at 920 deterministic control steps.
 
     Only the public tier, task kinds, lying/rework flags and wave count enter this
     fixed-per-episode calculation. Secret-derived dynamics and geometry do not.
@@ -193,12 +193,15 @@ def horizon_v09(cond: EpisodeConditions, spec) -> int:
         if step.kind == "rework":
             budget += REWORK_EXTRA
     slack = TIER_CFG_V08[spec.tier]["slack"]
-    return max(400, int(slack * budget) + WAVE_EXTRA * max(0, spec.n_waves - 1))
+    return min(MAX_HORIZON_V08, max(400, int(slack * budget) + WAVE_EXTRA * max(0, spec.n_waves - 1)))
 
 
-def _regenerate_layout_v09(rng: np.random.Generator, cond: EpisodeConditions, tier: str) -> None:
+def _regenerate_layout_v09(
+    rng: np.random.Generator, cond: EpisodeConditions, tier: str,
+    base: EpisodeConditions | None = None,
+) -> None:
     """Regenerate geometry and its dependent graph from an immutable base condition."""
-    original = copy.deepcopy(cond)
+    original = copy.deepcopy(cond if base is None else base)
     for _ in range(C.LAYOUT_REDRAWS):
         candidate = copy.deepcopy(original)
         try:
@@ -222,10 +225,27 @@ def _regenerate_layout_v09(rng: np.random.Generator, cond: EpisodeConditions, ti
 
 def make_compound_v09(rng: np.random.Generator, cond: EpisodeConditions, tier: str):
     """Finalize every condition list before building its dependent assembly graph."""
+    # Private construction metadata; EpisodeConditions.public() remains unchanged.
     _harden_noise_v09(cond)
     _harden_starts_v09(cond)
     _stretch_dynamics_v09(rng, cond)
-    _regenerate_layout_v09(rng, cond, tier)
+    base = copy.deepcopy(cond)
+    try:
+        _regenerate_layout_v09(rng, cond, tier, base=base)
+    except RuntimeError as error:
+        if str(error) != "v09 could not construct a complete assembly layout":
+            raise
+        # Preserve the parent's public condition/task record and let construction
+        # publish the normal deterministic zero-scored reset_failure for this episode.
+        cond._v09_layout_exhausted = True
+        cond._v09_base = base
+        # The failure row must retain the ordinary record envelope even when no
+        # valid physical layout exists. It is never constructed or scored.
+        cond.compound = _make_compound_graph_v08(rng, cond, tier)
+        cond.compound.events = [None] * len(cond.compound.steps)
+        cond.max_steps = horizon_v09(cond, cond.compound)
+        return cond.compound
+    cond._v09_base = base
     return cond.compound
 
 def sample_compound_v09(seed: int, episodes_per_stratum: int, split: str = "live"):
@@ -246,14 +266,28 @@ class AssemblyVEpisode(AssemblyIVEpisode):
     def __init__(self, cond: EpisodeConditions, rng: np.random.Generator):
         self._command_target = None
         self._sensor_history = []
+        self._sensor_snapshot_rng = np.random.default_rng(
+            np.random.SeedSequence(entropy=0x56303953, spawn_key=(int(rng.integers(0, 2**63)),))
+        )
         original = copy.deepcopy(cond)
+        if getattr(original, "_v09_layout_exhausted", False):
+            raise RuntimeError("v09 layout exhausted")
         layout_rng = np.random.default_rng(original.layout_seed)
         # Complete construction in a real base episode using an identical RNG copy.
         # The successful layout then resets normally with the actual physics stream.
         for attempt in range(3):
             settled = copy.deepcopy(original)
             if attempt:
-                _regenerate_layout_v09(layout_rng, settled, original.compound.tier)
+                # Rebuild from the published layout's base pegs. Re-extending the
+                # already-generated layout would change its pegs, graph and horizon.
+                retry_base = getattr(original, "_v09_base", None)
+                if retry_base is None:
+                    # Unit-created legacy conditions have no private base; rebuild
+                    # from their published pegs without extending them a second time.
+                    retry_base = copy.deepcopy(original)
+                _regenerate_layout_v09(
+                    layout_rng, settled, original.compound.tier, base=retry_base
+                )
             try:
                 AssemblyIVEpisode(settled, copy.deepcopy(rng))
                 break
@@ -266,7 +300,7 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         self._base_damping = self.model.dof_damping.copy()
         self._sensor_latency = int(getattr(self.c, "sensor_latency", 0))
         self._lag = float(getattr(self.c, "act_lag", 1.0))
-        initial = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
+        initial = AssemblyIVEpisode.observe(self, self._sensor_snapshot_rng).astype(np.float64)
         self._sensor_history = [initial.copy() for _ in range(self._sensor_latency)]
 
     def _step_without_key_detent(self, action: np.ndarray, *, key_detent: bool = False) -> None:
@@ -289,8 +323,10 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         super().step(action)
         self._command_target = self.target + (desired - self._command_target)
         self.target = self._command_target.copy()
+        # Keep the filtered target in ctrl for sensors and the next physics step.
+        # self.target retains the unfiltered integration base used by inherited code.
         if self._sensor_latency and self.steps > before:
-            current = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
+            current = AssemblyIVEpisode.observe(self, self._sensor_snapshot_rng).astype(np.float64)
             self._sensor_history.append(current)
             if len(self._sensor_history) > self._sensor_latency:
                 self._sensor_history.pop(0)
@@ -308,7 +344,7 @@ class AssemblyVEpisode(AssemblyIVEpisode):
             self._sensor_latency = int(np.clip(ev["steps"], 0, 4))
             upper = PHYSICAL_RANGE_BOUNDS["bias_drift"][1]
             self._bias_drift = min(upper, max(0.0, self._bias_drift * float(ev["drift"])))
-            current = AssemblyIVEpisode.observe(self, np.random.default_rng(0)).astype(np.float64)
+            current = AssemblyIVEpisode.observe(self, self._sensor_snapshot_rng).astype(np.float64)
             self._sensor_history = [current.copy() for _ in range(self._sensor_latency)]
         else:
             super()._fire_event(ev)
