@@ -16,6 +16,7 @@ COPY referee/gym_v1/ /app/gym_v1/
 COPY referee/nist_sim/ /app/nist_sim/
 COPY referee/referee.py /app/referee.py
 
+ENV NIST_PROFILE=v09
 RUN --mount=type=secret,id=heldout_seed,required=false \
     if [ -s /run/secrets/heldout_seed ]; then \
       python -m nist_sim.reserve "$(cat /run/secrets/heldout_seed)" > /app/nist_sim/reserved.json; \

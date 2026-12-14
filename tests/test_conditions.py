@@ -85,11 +85,20 @@ def test_ranges_extended_for_v020():
     assert set(conditions.HELD_OUT_SHAPES).isdisjoint(conditions.LIVE_SHAPES)
 
 
-def test_held_out_shapes_only_on_reserved(reserved):
+def test_held_out_shapes_only_on_reserved(reserved, monkeypatch, tmp_path):
+    # Public development has no private live-range extension. Supply the
+    # synthetic ranges only for the reserved-split half below.
+    monkeypatch.setattr(
+        conditions, "RESERVED_PATH",
+        conditions.RESERVED_PATH.parent / "missing-v091-test.json",
+    )
     _, live = conditions.sample_episodes(0, 4, "live")
     assert all(p.shape_override is None for e in live for p in e.pegs)
     # Held-out families never appear anywhere on a live board (active or empty slots).
     assert all(s.shape in conditions.LIVE_SHAPES for e in live for s in e.slots)
+    private_path = tmp_path / "reserved.json"
+    private_path.write_text(json.dumps(reserved_from_secret("test-only-secret")))
+    monkeypatch.setattr(conditions, "RESERVED_PATH", private_path)
     _, held = conditions.sample_episodes(0, 4, "reserved")
     overrides = [p.shape_override for e in held for p in e.pegs if p.shape_override]
     assert overrides

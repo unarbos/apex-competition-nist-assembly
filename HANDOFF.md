@@ -1,4 +1,7 @@
-# Competition Onboarding Manifest: `nist_lite_assembly` v0.8.0 (Assembly IV)
+# Competition Onboarding Manifest: `nist_lite_assembly`
+
+This is a historical operational handoff. Current release behavior is documented
+in `README.md`, `CHANGELOG.md`, and the version-specific design notes.
 
 ## 1. Goal statement & alignment plan
 **What success looks like:** a single learned policy that completes random compound

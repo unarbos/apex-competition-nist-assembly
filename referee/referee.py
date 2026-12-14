@@ -168,7 +168,7 @@ else:
 # /4 = compound records with collars + full task + step_results (v0.6.1+).
 # /2 = v0.5 single-stage records. (/3 was the brief v0.6.0 layout; superseded.)
 RECORD_FORMAT = "nist_lite_record/4" if COMPOUND else "nist_lite_record/2"
-SPEC_VERSION = "0.9.0" if ASSEMBLY_V else "legacy"
+SPEC_VERSION = "0.9.1" if ASSEMBLY_V else "legacy"
 HISTORY_DIR = Path(os.environ.get("NIST_HISTORY_DIR", "/data/history"))
 DEFAULTS = {
     # Live v0.7: 8/stratum → 64 episodes. Spec timeout is 1800 s; we stay ≪ that.

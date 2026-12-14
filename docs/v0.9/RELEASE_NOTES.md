@@ -1,45 +1,45 @@
-# NIST-Lite v0.9.0 — Assembly V
+# NIST-Lite v0.9.1 — Assembly V fix release
 
-## Breaking task update
+## Fixes
 
-Assembly V broadens physical and sensor randomization, procedural geometry and
-start layouts, board pose, task mixtures, and mid-episode dynamics changes. It
-replaces the former 920-action ceiling with a public per-kind budget, tier slack,
-and lying/rework/wave allowances. Each horizon is fixed at reset from public
-blueprint/tier structure.
+v0.9.1 restores the deterministic 920-action ceiling to Assembly V's existing
+public per-kind budget, tier slack, and lying/rework/wave allowances. The horizon
+remains fixed at reset and never depends on wall time. The done-time bonus uses
+the same capped normalization, so lengthening a horizon cannot increase reward
+for the same completion step.
 
-Completion predicates, physical tolerances, scoring, milestone weights, partial
-credit caps, final perturbation checks, and per-attempt controller caps are
-unchanged. The referee image defaults to `NIST_PROFILE=v09`; `v08`, `v07`, and
-`v06` remain selectable for A/B and regression.
+The referee image now selects profile `v09` before generating its optional
+version-3 reserved live-range metadata. CI builds with a public dummy secret and
+checks only that the generated profile is `v09` and the format version is `3`.
+It never prints range values or uses the real held-out secret.
 
-**A new submission is recommended.** The task distribution and horizon change,
-so earlier scores are not comparable. The stateless ONNX contract is unchanged:
-**`[B,320]` → `[B,5]`**, opset 17, with full-precision action echo.
+Reset retries rebuild from the original layout conditions. Exhausted layout
+sampling is contained as a deterministic zero-scored `reset_failure` episode
+instead of losing the round. Actuator-response filtering now affects physics,
+and delayed-sensor noise uses one deterministic stream per episode rather than
+a newly reset RNG every step.
 
-## Final validation
+The stateless ONNX contract is unchanged: **`[B,320]` → `[B,5]`**, accepted
+opsets 13–21, full-precision action echo, `nist_lite_record/4`, and the existing
+response envelope. Opset 17 is not a requirement; opset 18 policies remain
+supported. Legacy profile scoring is unchanged.
 
-| Gate | Aggregate result |
-|---|---|
-| Privileged live reference | 0.223879 mean, 95% CI [0.213532, 0.234208]; 640 episodes |
-| Built-image zero | 640/640 exact zero |
-| Built-image production random ONNX | 64/64 exact zero |
-| Same-seed determinism | Result and episode-history hashes match |
-| Full-size two-CPU wall | 358.37 seconds for 64 full-length episodes |
-| Expanded red-team | 32/32 exact zero |
-| Exact production replay | 640 public + 640 live episodes match direct results |
+## Validation
 
-The privileged reference is calibration evidence, not a general stateless policy
-or a claim about how any policy was trained.
+The runtime gate uses a 2.61M-parameter, 10.5 MB opset-18 ONNX MLP through the
+built image and real player HTTP path on two idle CPUs. Zero, random, and
+byte-identical repeated-round checks use the same built image. Exact-path and
+two-worker integration tests cover layout exhaustion and reset retries.
 
-## Earlier-policy aggregate rescore
+Matched public-seed observation-only scripted calibration covers 64 episodes.
+v0.9.0 and v0.9.1 both score **0.005211970390080062** (delta **0.0**; paired
+95% CI **[0.0, 0.0]**; **0** changed episodes). This is a limited public
+regression check, not privileged-reference or private-policy evidence.
 
-| Count | v0.8.7 mean | v0.8.7 max | v0.9 mean | v0.9 max |
-|---:|---:|---:|---:|---:|
-| 5 | 0.115600 | 0.120478 | 0.085409 | 0.099202 |
+The uncached dummy-secret Docker build passes and exposes only `3 v09`; the
+normal no-secret build contains no reserved metadata. Image wall measurements,
+full-suite results, and final built-image gates are reported in the pull request.
 
-Only aggregates are published. Identifying details and model files remain
-private. These are measured scores only, with no claim about training.
-
-Image pins remain at v0.8.7 until the approved release run repins them. Any
-switch requires at least 24 hours' notice to Macrocosmos on issue #45.
+Image pins remain at v0.9.0 until the approved release run repins them. No tag,
+release, or digest-pin change is included in this fix PR. Any switch requires at
+least 24 hours' notice to Macrocosmos on issue #45.

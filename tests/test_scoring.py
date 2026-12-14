@@ -118,7 +118,7 @@ def test_result_metadata_matches_platform_envelope(tmp_path):
     result = run("baselines/baseline.onnx", tmp_path)
     md = result["metadata"]
     assert set(md) == {"schema_version", "summary", "units", "metrics", "capabilities", "details"}
-    assert md["details"]["spec_version"] == "0.9.0"
+    assert md["details"]["spec_version"] == "0.9.1"
     assert md["details"]["nist_profile"] == "v09"
     assert md["details"]["assembly"] == "V"
     assert all("nist_profile" not in u for u in md["units"])
