@@ -14,7 +14,7 @@ resources:
 # Digest pinned from release.yml run 48881554655 (tag v0.9.0).
 image:
   ref: ghcr.io/unarbos/apex-competition-nist-assembly-player
-  digest: sha256:badaf8afae5a8da0848be0d152499498ab493db872ee2190a0fbbb22865c2fc5
+  digest: sha256:d39e49ee0d274316a8c3024278a1d05cbc2880b527fff41f5a559f1032ddc45f
 
 submission:
   artifact_type: onnx
@@ -56,7 +56,7 @@ referee:
     # Private package; built with reserved.json from the NIST_HELDOUT_SEED build secret.
     # Digest pinned from release.yml run 48881554655 (tag v0.9.0).
     ref: ghcr.io/unarbos/apex-competition-nist-assembly-referee
-    digest: sha256:7a418a72addac1398a87859a8618c75444797e6d31db6ddbd9b3aa3f81f933e3
+    digest: sha256:d72128cd42d42f54f263e2c45424c6f2f5ead58de4ba366e0e2c20295c87f962
   timeout_s: 1800
 
 signature:
