@@ -451,12 +451,39 @@ def test_lag_filters_actual_control_and_preserves_disturbance_delta():
     assert not np.array_equal(before, disturbed)
     ep.c.disturbance = 0.0
     ep.step(np.zeros(5))
-    np.testing.assert_allclose(ep._command_target, disturbed, atol=1e-12)
-    # Keep the filtered actuator target applied to physics.
     expected = before + 0.15 * (disturbed - before)
+    # Keep the filtered actuator target applied to physics.
     np.testing.assert_allclose(ep.data.ctrl[:4], expected[:4], atol=1e-12)
+    np.testing.assert_allclose(ep.target, disturbed, atol=1e-12)
     ep._fire_event({"kind": "lag", "scale": 0.25})
     assert ep._lag == 0.25
+
+
+def test_lag_filters_policy_command_from_previous_filtered_target():
+    _, conds = sample_compound_v09(7, 1, "public")
+    cond = copy.deepcopy(conds[0])
+    cond.act_lag = 0.15
+    ep = AssemblyVEpisode(cond, np.random.default_rng(9))
+    initial = ep.target.copy()
+    action = np.array([0.75, -0.5, 0.25, 0.0, 0.0])
+    ep._backlash = 0.0
+    ep._act_delay = 0
+    ep.c.disturbance = 0.0
+    ep._disturbance_applied = True
+    from nist_sim.env import DXYZ
+
+    ep.step(action)
+    increment = np.array([0.75 * DXYZ, -0.5 * DXYZ, 0.25 * DXYZ, 0.0])
+    desired = initial + increment
+    first = initial + 0.15 * increment
+    np.testing.assert_allclose(ep.target, desired, atol=1e-12)
+    np.testing.assert_allclose(ep.data.ctrl[:4], first, atol=1e-12)
+    np.testing.assert_allclose(ep._command_target, first, atol=1e-12)
+
+    ep.step(np.zeros(5))
+    second = initial + (1.0 - 0.85**2) * increment
+    np.testing.assert_allclose(ep.data.ctrl[:4], second, atol=1e-12)
+    np.testing.assert_allclose(ep._command_target, second, atol=1e-12)
 
 
 def test_delayed_sensor_snapshots_use_episode_rng_stream():
@@ -499,7 +526,9 @@ def test_lag_preserves_inherited_disturbance_target_delta():
     assert not np.array_equal(before, disturbed)
     ep.c.disturbance = 0.0
     ep.step(np.zeros(5))
-    np.testing.assert_allclose(ep._command_target, disturbed, atol=1e-12)
+    expected = before + 0.15 * (disturbed - before)
+    np.testing.assert_allclose(ep.data.ctrl[:4], expected, atol=1e-12)
+    np.testing.assert_allclose(ep.target, disturbed, atol=1e-12)
 
 
 def test_sensor_latency_is_step_based_and_repeated_observations_are_stable():
