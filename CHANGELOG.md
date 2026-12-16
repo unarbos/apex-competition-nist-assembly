@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.2 — 2026-12-16
+
+- Make the `act_lag` response-filter state persist across policy steps and apply
+  it to each integrated policy command before physics, addressing the
+  Macrocosmos note on issue #45. Previously, the filter restarted from each new
+  unfiltered command and only smoothed between-step event target jumps.
+- This changes Assembly V scoring physics; scores from earlier releases are not
+  directly comparable. Zero and random policies still score exactly 0.0.
+- Preserve the `[B,320]` to `[B,5]` stateless ONNX contract, scoring predicates,
+  horizon, observation layout, and legacy profile behavior.
+- Keep the v0.9.1 image digests pinned until the approved release run repins them.
+
 ## 0.9.1 — 2026-12-14
 
 - Restore the deterministic 920-action ceiling to the Assembly V per-kind horizon;

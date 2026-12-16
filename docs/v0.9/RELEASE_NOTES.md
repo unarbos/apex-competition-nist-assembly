@@ -1,45 +1,40 @@
-# NIST-Lite v0.9.1 — Assembly V fix release
+# NIST-Lite v0.9.2 — Assembly V actuator-lag fix
 
-## Fixes
+## Fix
 
-v0.9.1 restores the deterministic 920-action ceiling to Assembly V's existing
-public per-kind budget, tier slack, and lying/rework/wave allowances. The horizon
-remains fixed at reset and never depends on wall time. The done-time bonus uses
-the same capped normalization, so lengthening a horizon cannot increase reward
-for the same completion step.
+v0.9.2 makes the `act_lag` response-filter state persist across policy steps and
+applies it to each integrated policy command before physics. Previously, the
+filter restarted from the new unfiltered command after every step, so policy
+commands passed through immediately and only between-step event target jumps
+were smoothed. This addresses the Macrocosmos note on issue #45.
 
-The referee image now selects profile `v09` before generating its optional
-version-3 reserved live-range metadata. CI builds with a public dummy secret and
-checks only that the generated profile is `v09` and the format version is `3`.
-It never prints range values or uses the real held-out secret.
+Each policy action now advances the filtered target once from its previous state:
 
-Reset retries rebuild from the original layout conditions. Exhausted layout
-sampling is contained as a deterministic zero-scored `reset_failure` episode
-instead of losing the round. Actuator-response filtering now affects physics,
-and delayed-sensor noise uses one deterministic stream per episode rather than
-a newly reset RNG every step.
+`filtered += act_lag * (desired - filtered)`
+
+The unfiltered target remains the integration base for inherited commands and
+disturbance deltas. The filtered target is applied to all physics substeps for
+that action. A regression with `act_lag=0.15` verifies a policy step command
+reaches 15% of its increment on the first action and 27.75% after a second zero
+action; it fails on the unpatched implementation.
+
+This is a **scoring-physics change**. Scores from earlier releases are not
+directly comparable. Zero and random policies still score exactly **0.0**.
 
 The stateless ONNX contract is unchanged: **`[B,320]` → `[B,5]`**, accepted
 opsets 13–21, full-precision action echo, `nist_lite_record/4`, and the existing
-response envelope. Opset 17 is not a requirement; opset 18 policies remain
-supported. Legacy profile scoring is unchanged.
+response envelope. Completion predicates, milestone weights, the bounded
+horizon, and legacy profile behavior are unchanged.
 
 ## Validation
 
-The runtime gate uses a 2.61M-parameter, 10.5 MB opset-18 ONNX MLP through the
-built image and real player HTTP path on two idle CPUs. Zero, random, and
-byte-identical repeated-round checks use the same built image. Exact-path and
-two-worker integration tests cover layout exhaustion and reset retries.
+The focused policy-command regression and existing lag/sensor tests pass, as do
+the v0.9/v0.9.1 regression suites and the full repository suite. Repeated
+built-image zero-policy results and episode histories are byte-identical.
+Built-image zero and random runs complete all 64 episodes on CPUs `0,1` with
+exact zero scores and wall times below 600 seconds. Exact wall measurements,
+full-suite results, and final CI status are reported in the pull request.
 
-Matched public-seed observation-only scripted calibration covers 64 episodes.
-v0.9.0 and v0.9.1 both score **0.005211970390080062** (delta **0.0**; paired
-95% CI **[0.0, 0.0]**; **0** changed episodes). This is a limited public
-regression check, not privileged-reference or private-policy evidence.
-
-The uncached dummy-secret Docker build passes and exposes only `3 v09`; the
-normal no-secret build contains no reserved metadata. Image wall measurements,
-full-suite results, and final built-image gates are reported in the pull request.
-
-Image pins remain at v0.9.0 until the approved release run repins them. No tag,
+Image pins remain at v0.9.1 until the approved release run repins them. No tag,
 release, or digest-pin change is included in this fix PR. Any switch requires at
 least 24 hours' notice to Macrocosmos on issue #45.
