@@ -1,7 +1,17 @@
 # NIST Assembly Competition
 
-Docs page text for v0.7.5 (Assembly III). Platform-wide items that Macrocosmos sets
-(submission fee, rate limits) are not repeated here.
+Docs page text for v0.9.2 (Assembly V), with historical release notes below.
+Platform-wide items that Macrocosmos sets (submission fee, rate limits) are not repeated here.
+
+**What changed in v0.9.2**
+
+* The `act_lag` response filter now preserves its filtered actuator state across
+  policy steps and applies it to each integrated policy command before physics,
+  addressing the Macrocosmos note on issue #45. Previously, policy commands
+  bypassed the filter because its state was reset to the new unfiltered target.
+* This changes scoring physics. Zero and random policies still score exactly 0.0;
+  observation/action, record, horizon, and legacy-profile contracts are unchanged.
+* Image digests remain pinned to v0.9.1 until the approved release run repins them.
 
 ### NIST Assembly Competition
 

@@ -5,15 +5,14 @@ on a full NIST Assembly Task Board #1–style peg board in simulation. Credit is
 partial credit per peg (not binary all-or-nothing), so ranking stays open under the
 platform’s 1% takeover rule. Submit the policy as an ONNX file.
 
-> Version **v0.9.1** ("Assembly V", profile `v09`) broadens
-> physical/sensor randomization and varies geometry, start layouts, board pose, and graph mixtures
-> across episodes. The interface remains **`[B, 320]` → `[B, 5]`**, stateless, with the exact v0.8
-> layout and full-precision action echo. Scoring, physical tolerances and timeouts are
-> unchanged. v0.9.1 restores the 920-action ceiling to the public per-kind budget,
-> bounding evaluation cost without introducing wall-clock-dependent scoring.
-> Scores are not comparable with v0.8.x or earlier.
+> Version **v0.9.2** ("Assembly V", profile `v09`) fixes actuator-response lag so
+> its state persists across policy steps and filters the policy's own commands.
+> This changes scoring physics; zero and random policies still score exactly 0.0.
+> The interface remains **`[B, 320]` → `[B, 5]`**, stateless, with the exact v0.8
+> layout and full-precision action echo. Physical tolerances, timeouts, and the
+> capped per-kind horizon are unchanged. Scores are not comparable with earlier releases.
 >
-> The image digests remain pinned to v0.9.0 until the approved release run repins them.
+> The image digests remain pinned to v0.9.1 until the approved release run repins them.
 > Any switch requires **at least 24 hours' notice to Macrocosmos on issue #45**. See
 > [docs/v0.9/DESIGN.md](docs/v0.9/DESIGN.md) for the design and validation status. Historical
 > Assembly IV documentation remains in [docs/v0.8/DESIGN.md](docs/v0.8/DESIGN.md).
@@ -45,7 +44,7 @@ and there is no fixed board layout or shape list to hard-code against. Wrist
 force/torque is provided so contact-driven search can adapt. Some cross-section
 families are held out of live rounds. See [CALIBRATION.md](CALIBRATION.md).
 
-## The task (v0.9.1 Assembly V)
+## The task (v0.9.2 Assembly V)
 
 - **Blueprint:** random dependency graph of inserts, collars, twists, screws, stacks, keys and
   reworks (up to 20 steps). Waves, mid-episode physics events, and dynamics stretch

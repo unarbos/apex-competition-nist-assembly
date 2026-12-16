@@ -265,6 +265,7 @@ class AssemblyVEpisode(AssemblyIVEpisode):
 
     def __init__(self, cond: EpisodeConditions, rng: np.random.Generator):
         self._command_target = None
+        self._filter_pending = False
         self._sensor_history = []
         self._sensor_snapshot_rng = np.random.default_rng(
             np.random.SeedSequence(entropy=0x56303953, spawn_key=(int(rng.integers(0, 2**63)),))
@@ -308,21 +309,27 @@ class AssemblyVEpisode(AssemblyIVEpisode):
         # public step invokes it directly, so v0.9 wraps that public step below.
         super()._step_without_key_detent(action, key_detent=key_detent)
 
+    def _apply_ctrl(self) -> None:
+        if self._command_target is None:
+            self._command_target = self.target.copy()
+        if getattr(self, "_filter_pending", False):
+            # The base step has integrated the policy command by this point, but
+            # has not advanced physics. Filter that desired target from the
+            # previous actuator state, not from the new command itself.
+            self._command_target += self._lag * (self.target - self._command_target)
+            self._filter_pending = False
+        filtered = self._command_target.copy()
+        desired = self.target.copy()
+        self.target = filtered
+        super()._apply_ctrl()
+        self.target = desired
+
     def step(self, action: np.ndarray) -> None:
         if self.done:
             return
-        lag = self._lag
-        if self._command_target is None:
-            self._command_target = self.target.copy()
-        self._command_target += lag * (self.target - self._command_target)
-        # Keep the incoming target (including inherited disturbance deltas) as
-        # the integration base. Only the filtered setpoint enters base physics.
-        desired = self.target.copy()
-        self.target = self._command_target.copy()
+        self._filter_pending = True
         before = self.steps
         super().step(action)
-        self._command_target = self.target + (desired - self._command_target)
-        self.target = self._command_target.copy()
         # Keep the filtered target in ctrl for sensors and the next physics step.
         # self.target retains the unfiltered integration base used by inherited code.
         if self._sensor_latency and self.steps > before:
