@@ -21,9 +21,9 @@ than v0.6 (c4 near-impossible) without blowing the eval budget.
 | Item | Where | Done |
 |---|---|---|
 | Competition repo (public) + release target | `https://github.com/unarbos/apex-competition-nist-assembly` @ `v0.9.2` (pending release) | ☐ |
-| `spec.yaml` version `0.9.2`; digests remain pinned from release v0.9.1 pending repin | `spec.yaml` | ☑ |
-| Player image | `ghcr.io/unarbos/apex-competition-nist-assembly-player@sha256:d39e49ee0d274316a8c3024278a1d05cbc2880b527fff41f5a559f1032ddc45f` | ☑ |
-| Referee image (**private package**) | `ghcr.io/unarbos/apex-competition-nist-assembly-referee@sha256:d72128cd42d42f54f263e2c45424c6f2f5ead58de4ba366e0e2c20295c87f962` | ☑ |
+| `spec.yaml` version `0.9.2`; digests pinned from release v0.9.2 | `spec.yaml` | ☑ |
+| Player image | `ghcr.io/unarbos/apex-competition-nist-assembly-player@sha256:312ed1cc98edac6969b6dff36a8eb259fb844c45aaef778cba7eea41c33801ac` | ☑ |
+| Referee image (**private package**) | `ghcr.io/unarbos/apex-competition-nist-assembly-referee@sha256:b4551a17199fb33bbb93baa63200ea74f5082e7db754975247ad09c8edd9436c` | ☑ |
 | Held-out `reserved.json` from build secret | referee Dockerfile `reserve.py` | ☑ mechanism |
 | Reference baseline ONNX | `baselines/baseline.onnx` | ☑ |
 | Junk test-set policies | `test_policies/` | ☑ |
